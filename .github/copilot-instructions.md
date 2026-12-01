@@ -175,9 +175,9 @@ resolve esse conflito sozinho, e nem deveria. O autor arbitra.
 ## Estilo de texto gerado
 
 - português do Brasil;
-- o template manda: `templates/` define os sete padrões de documento, e
+- o template manda: `templates/` define os oito padrões de documento, e
   `contracts/` define o estilo de cada um que já tem contrato escrito, hoje
-  card e comentário de card, sprint review e notebook;
+  card e comentário de card, sprint review, notebook e apresentação;
 - documentação de notebook mora no próprio notebook, em células markdown, e
   não em arquivo separado. Deve introduzir o tema e os conceitos, explicar a
   metodologia, manter um dicionário de variáveis, contextualizar cada seção,
