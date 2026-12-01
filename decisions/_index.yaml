@@ -128,3 +128,10 @@ decisoes:
     projeto: docsquad
     data: 2026-11-09
     arquivo: ADR-0018-validacao-e-titulo-no-padrao-de-card.md
+
+  - id: ADR-0019
+    titulo: "Padrao de apresentacao sobre o template da Ambev Tech 2026, montado por script"
+    status: proposta
+    projeto: docsquad
+    data: 2026-12-01
+    arquivo: ADR-0019-padrao-de-apresentacao.md
