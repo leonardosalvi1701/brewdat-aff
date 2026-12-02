@@ -131,8 +131,9 @@ class DevOpsClient:
         return [rel["target"]["id"] for rel in data.get("workItemRelations", [])
                 if rel.get("target")]
 
-    def work_items(self, ids: list[int], fields: list[str] | None = None) -> list[dict]:
-        """Batch de ate 200 por chamada."""
+    def work_items(self, ids: list[int], fields: list[str] | None = None,
+                   as_of: str | None = None) -> list[dict]:
+        """Batch de ate 200 por chamada. `as_of` le os campos como estavam na data."""
         if not ids:
             return []
         fields = fields or [
@@ -146,6 +147,8 @@ class DevOpsClient:
         url = f"{self.org_url}/{self._project}/_apis/wit/workitemsbatch"
         for i in range(0, len(ids), 200):
             body = {"ids": ids[i:i + 200], "fields": fields}
+            if as_of:
+                body["asOf"] = as_of
             out.extend(self._post(url, body).get("value", []))
         return out
 
@@ -184,6 +187,19 @@ class DevOpsClient:
             "ativos": ativos,
             "outros": outros,
         }
+
+    def ids_na_iteracao_em(self, iteration_path: str, quando: str) -> list[int]:
+        """Ids dos cards que estavam na iteracao no instante `quando` (ISO).
+
+        Consulta WIQL com ASOF: e leitura, apesar de ir por POST. E o que da
+        o escopo planejado de verdade, porque o board de hoje ja perdeu os
+        cards que sairam da sprint e ganhou os que entraram depois.
+        """
+        caminho = iteration_path.replace("'", "''")
+        query = (f"SELECT [System.Id] FROM WorkItems "
+                 f"WHERE [System.IterationPath] = '{caminho}' ASOF '{quando}'")
+        url = f"{self.org_url}/{self._project}/{self._team}/_apis/wit/wiql"
+        return [w["id"] for w in self._post(url, {"query": query}).get("workItems", [])]
 
     def titulos(self, ids: list[int]) -> dict[int, str]:
         """Titulo de cada id, num batch so. Usado para nomear a frente pelo pai."""

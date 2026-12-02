@@ -176,6 +176,18 @@ def enriquecer_salvo(caminho: str | None, com_prs: bool = True,
     return str(arquivo), contagem
 
 
+def gravar_kpis(caminho: str | None) -> tuple[str, dict]:
+    """Calcula as metricas da sprint do snapshot e grava nele, em `kpis`."""
+    from .kpis import coletar
+    snap = carregar(caminho)
+    arquivo = path(snap.pop("_arquivo"))
+    devops = DevOpsClient(team=snap.get("time"), project=snap.get("projeto"))
+    snap["kpis"] = coletar(snap, devops)
+    arquivo.write_text(json.dumps(snap, ensure_ascii=False, indent=2, default=str),
+                       encoding="utf-8")
+    return str(arquivo), snap["kpis"]
+
+
 def save(snap: dict) -> str:
     nome = f"snapshot-{snap.get('sprint', 'sprint')}-{snap['gerado_em'][:10]}.json"
     nome = nome.replace("/", "-").replace(" ", "_")

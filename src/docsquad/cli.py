@@ -211,6 +211,19 @@ def evidencias(snapshot: str = typer.Option(None, "--snapshot",
 
 
 @app.command()
+def kpis(snapshot: str = typer.Option(None, "--snapshot",
+                                      help="Snapshot da sprint. Vazio = o mais recente.")):
+    """Calcula as metricas da secao 3 e grava no snapshot. Definicoes: ADR-0021."""
+    from .kpis import tabela
+    destino, k = collect_mod.gravar_kpis(snapshot)
+    console.print(f"[green]Metricas gravadas em:[/] {destino}")
+    for linha in tabela(k):
+        console.print(linha, highlight=False, markup=False)
+    if k.get("sairam_da_sprint"):
+        console.print(f"Planejados que sairam da sprint: {len(k['sairam_da_sprint'])}")
+
+
+@app.command()
 def notebooks():
     """Inventario de notebooks do Databricks."""
     inv = DatabricksClient().inventory()

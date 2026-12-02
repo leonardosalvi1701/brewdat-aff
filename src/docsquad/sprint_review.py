@@ -148,6 +148,20 @@ def _fatiar(texto: str) -> tuple[list[str], list[tuple[str, list[str]]]]:
     return frontmatter, secoes
 
 
+def _secao_3(corpo: list[str], snap: dict) -> list[str]:
+    """Troca a tabela vazia de metricas pela calculada, quando o snapshot tem.
+
+    Sem `docs kpis`, a tabela fica vazia: celula vazia e leitura honesta.
+    """
+    if not snap.get("kpis"):
+        return corpo
+    from .kpis import tabela
+    sem_tabela = [l for l in corpo if not l.startswith("|")]
+    while sem_tabela and not sem_tabela[-1].strip():
+        sem_tabela.pop()
+    return sem_tabela + [""] + tabela(snap["kpis"]) + [""]
+
+
 def _preencher_frontmatter(linhas: list[str], valores: dict) -> list[str]:
     saida = list(linhas)
     for i, linha in enumerate(saida):
@@ -213,6 +227,8 @@ def rascunho(snap: dict, pessoa: str) -> str:
 
     partes = ["\n".join(frontmatter)]
     for titulo, corpo in secoes:
+        if titulo.startswith("## 3."):
+            corpo = _secao_3(corpo, snap)
         if titulo.startswith("## 4."):
             corpo = ([""] + _secao_4(meus, nome, commits_disponiveis)
                      + _validados() + _em_aberto(em_aberto))
@@ -537,6 +553,8 @@ def rascunho_squad(snap: dict, pessoas: list[str]) -> str:
 
     partes = ["\n".join(frontmatter)]
     for titulo, corpo in secoes:
+        if titulo.startswith("## 3."):
+            corpo = _secao_3(corpo, snap)
         if titulo.startswith("## 4."):
             corpo = [""] + _secao_4_squad(entregues, fim_sprint)
             if em_aberto:

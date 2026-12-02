@@ -142,3 +142,10 @@ decisoes:
     projeto: docsquad
     data: 2026-12-02
     arquivo: ADR-0020-evidencia-de-codigo-na-sprint-review.md
+
+  - id: ADR-0021
+    titulo: "Metricas da sprint review calculadas do board, com escopo do primeiro dia"
+    status: proposta
+    projeto: docsquad
+    data: 2026-12-02
+    arquivo: ADR-0021-metricas-da-sprint-review.md

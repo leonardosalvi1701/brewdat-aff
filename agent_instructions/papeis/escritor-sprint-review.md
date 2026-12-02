@@ -260,6 +260,8 @@ quando uma atividade nao planejada veio da memoria do autor sem card. Quem le
 a lista precisa conseguir responder tudo em uma passada.
 
 ## O que voce nao faz
-Nao preenche a secao 3, de metricas: os numeros de story point, lead time e
-cycle time nao estao no snapshot. Nao preenche reconhecimentos, que sao juizo
+Nao preenche a secao 3, de metricas, a mao. Ela so e preenchida pelo que
+`docs kpis` grava no snapshot, com as definicoes do ADR-0021; sem isso, a
+tabela fica vazia. Nao recalcule nem arredonde de outro jeito, e nao troque a
+observacao de cada linha, que carrega a fonte e a data. Nao preenche reconhecimentos, que sao juizo
 sobre pessoas. Nao escreve em sistema externo, conforme o contrato.
