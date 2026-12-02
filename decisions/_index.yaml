@@ -135,3 +135,10 @@ decisoes:
     projeto: docsquad
     data: 2026-12-01
     arquivo: ADR-0019-padrao-de-apresentacao.md
+
+  - id: ADR-0020
+    titulo: "PRs e notebooks citados no card entram como evidencia da sprint review"
+    status: proposta
+    projeto: docsquad
+    data: 2026-12-02
+    arquivo: ADR-0020-evidencia-de-codigo-na-sprint-review.md

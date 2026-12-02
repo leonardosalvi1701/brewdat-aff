@@ -111,6 +111,19 @@ class DevOpsClient:
         url = f"{self.org_url}/{self._project}/{self._team}/_apis/work/teamsettings/iterations"
         return self._get(url).get("value", [])
 
+    def ultima_encerrada(self) -> dict:
+        """A sprint encerrada mais recente do time, e nao a que esta aberta.
+
+        A review se escreve sobre sprint fechada: o board da corrente ainda
+        anda, e a review dela contaria como entregue o que pode voltar.
+        """
+        passadas = [i for i in self.iterations()
+                    if (i.get("attributes") or {}).get("timeFrame") == "past"
+                    and (i.get("attributes") or {}).get("finishDate")]
+        if not passadas:
+            raise RuntimeError(f"Nenhuma sprint encerrada para o time '{self.team}'.")
+        return max(passadas, key=lambda i: i["attributes"]["finishDate"])
+
     def iteration_work_item_ids(self, iteration_id: str) -> list[int]:
         url = (f"{self.org_url}/{self._project}/{self._team}/_apis/work/teamsettings/"
                f"iterations/{iteration_id}/workitems")
@@ -214,6 +227,15 @@ class DevOpsClient:
         url = f"{self.org_url}/{self._project}/_apis/wit/workItems/{work_item_id}/updates"
         return self._get(url).get("value", [])
 
+    def historico_estado(self, work_item_id: int) -> list[dict]:
+        """Cada mudanca de estado do card, com data, na ordem em que aconteceu.
+
+        E daqui que sai o tempo de desenvolvimento quando o card nao tem
+        comentario suficiente para contar o andamento: a data e fato do board,
+        e nao interpretacao.
+        """
+        return transicoes(self.updates(work_item_id))
+
     # ---------- ESCRITA (so chamada pelo Executor) ----------
 
     def add_comment(self, work_item_id: int, text: str) -> dict:
@@ -260,6 +282,21 @@ class DevOpsClient:
                           "url": f"{self.org_url}/_apis/wit/workItems/{parent_id}"},
             })
         return self._patch(url, patch)
+
+
+def transicoes(updates: list[dict]) -> list[dict]:
+    """Extrai as mudancas de `System.State` do historico de updates."""
+    saida = []
+    for u in updates:
+        f = u.get("fields") or {}
+        estado = f.get("System.State")
+        if not estado or "newValue" not in estado:
+            continue
+        quando = ((f.get("System.ChangedDate") or {}).get("newValue")
+                  or u.get("revisedDate") or "")
+        saida.append({"de": estado.get("oldValue", ""), "para": estado["newValue"],
+                      "em": quando})
+    return saida
 
 
 # ---------- identidade de pessoa ----------

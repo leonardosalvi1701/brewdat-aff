@@ -258,3 +258,305 @@ def salvar(texto: str, snap: dict, pessoa: str) -> str:
     destino = path("outputs", f"sprint-review-{sprint}-{slug}.md")
     destino.write_text(texto, encoding="utf-8")
     return str(destino)
+
+
+# ---------------- review da squad inteira ----------------
+#
+# Usado para squads que nao escrevem a propria review por pessoa: um documento
+# so, com os cards de todas as pessoas indicadas e todos os comentarios de
+# cada card como materia-prima. A regra que segura a invencao continua a
+# mesma, e fica mais visivel: card sem comentario suficiente para contar o
+# andamento nao ganha narrativa. Ganha so o tempo que levou, que e fato do
+# board.
+
+# Abaixo disso o comentario nao conta andamento: "ok", "feito", uma mencao.
+# O numero e heuristico de proposito baixo. Ele so decide o que o rascunho
+# sinaliza; quem escreve ainda le os comentarios e pode discordar.
+MIN_CARACTERES_COMENTARIOS = 150
+# `In Progress` e o estado de desenvolvimento do work item Task.
+ESTADOS_DESENVOLVIMENTO_PADRAO = ["Developing", "In Progress"]
+
+
+def _texto_limpo(comentario: dict) -> str:
+    texto = re.sub(r"<[^>]+>", " ", str(comentario.get("text", "")))
+    texto = re.sub(r"@<[0-9A-Fa-f-]+>", "", unescape(texto))
+    return re.sub(r"\s+", " ", texto).strip()
+
+
+def comentarios_suficientes(wi: dict) -> bool:
+    """Se os comentarios do card, juntos, contam alguma coisa do andamento."""
+    total = sum(len(_texto_limpo(c)) for c in (wi.get("_comments") or []))
+    return total >= MIN_CARACTERES_COMENTARIOS
+
+
+def prs_do_trabalho(wi: dict) -> list[dict]:
+    """PRs lidos que o card cita em comentario, e portanto como trabalho feito.
+
+    PR citado so na descricao ou nos criterios de aceite e referencia do
+    refinamento ("feature exemplo"), e nao entrega do card: entra na
+    materia-prima, mas nao conta como material da atividade.
+    """
+    return [p for p in (wi.get("_prs") or [])
+            if not p.get("erro") and str(p.get("citado_em", "")).startswith("comentario")]
+
+
+def material_suficiente(wi: dict) -> bool:
+    """Comentario que conta o andamento, ou PR lido que mostra o que mudou."""
+    return comentarios_suficientes(wi) or bool(prs_do_trabalho(wi))
+
+
+def _materia_prs(wi: dict, fim_sprint=None) -> list[str]:
+    fmt = settings()["formato"]["data"]
+    linhas = []
+    for p in wi.get("_prs") or []:
+        ref = f"{p['repo']}#{p['numero']}"
+        if p.get("erro"):
+            linhas.append(f"     PR {ref} ({p.get('citado_em')}): nao lido, {p['erro'][:120]}")
+            continue
+        if p.get("mergeado"):
+            quando = _data(p.get("mergeado_em", ""))
+            situacao = f"mergeado em {quando.strftime(fmt)}" if quando else "mergeado"
+            if fim_sprint and quando and quando > fim_sprint:
+                situacao += ", depois do encerramento da sprint"
+        else:
+            situacao = f"{p.get('estado')}, sem merge"
+        papel = ("referencia do refinamento, nao entrega do card"
+                 if not str(p.get("citado_em", "")).startswith("comentario") else
+                 f"citado no {p.get('citado_em')}")
+        linhas.append(f"     PR {ref} [{situacao}; autor {p.get('autor')}; {papel}]")
+        linhas.append(f"       Titulo: {p.get('titulo')}")
+        desc = _texto_limpo({"text": p.get("descricao", "")}).replace("--", "- -")
+        if desc:
+            linhas.append(f"       Descricao: {desc[:800]}")
+        arquivos = ", ".join(f"{a['arquivo']} (+{a['adicoes']}/-{a['remocoes']})"
+                             for a in p.get("arquivos") or [])
+        linhas.append(f"       Arquivos: {arquivos or 'nenhum'}")
+    for n in wi.get("_notebooks") or []:
+        alvo = n.get("path") or f"object id {n.get('object_id')}"
+        estado = n.get("erro") or f"lido, modificado em {n.get('modificado_em')}"
+        linhas.append(f"     Notebook {alvo} ({n.get('citado_em')}): {estado}")
+    for d in wi.get("_databricks") or []:
+        estado = d.get("erro") or f"lido: {d.get('nome')}, {len(d.get('runs') or [])} runs"
+        linhas.append(f"     Databricks {d['tipo']} {d.get('id') or ''} ({d.get('citado_em')}): "
+                      f"{estado}")
+        linhas.append(f"       {d.get('url')}")
+    for c in wi.get("_prs_candidatos") or []:
+        ref = f"{c['repo']}#{c['numero']}"
+        if c.get("erro"):
+            linhas.append(f"     PR CANDIDATO {ref}: nao lido, {c['erro'][:120]}")
+            continue
+        merge = str(c.get("mergeado_em") or "sem merge")[:10]
+        linhas.append(f"     PR CANDIDATO {ref}, NAO citado no card [{merge}; autor "
+                      f"{c.get('autor')}]: {c.get('titulo')}")
+        linhas.append(f"       Achado porque: {'; '.join(c.get('motivos') or [])}.")
+        linhas.append("       Confirmar com o responsavel antes de usar. Nao e material.")
+    if linhas:
+        linhas.insert(0, "     Evidencia de codigo (o diff e o fonte completos estao no "
+                         "snapshot, em _prs e _notebooks):")
+    return linhas
+
+
+def _data(valor: str):
+    try:
+        return date.fromisoformat(str(valor)[:10])
+    except ValueError:
+        return None
+
+
+def tempo_de_desenvolvimento(wi: dict) -> dict | None:
+    """De quando o card entrou em desenvolvimento ate quando chegou a solucao.
+
+    Inicio: a primeira entrada num estado de desenvolvimento. Fim: a primeira
+    entrada, depois disso, num estado concluido. Esperas intermediarias (QA,
+    revisao de negocio, producao) contam dentro do tempo, porque o card so
+    chega a solucao quando conclui. `None` quando o historico nao foi
+    coletado. Sem inicio ou sem fim, a chave fica vazia, e nada se estima.
+    """
+    estados = wi.get("_estados")
+    if estados is None:
+        return None
+    cfg = settings()["devops"]
+    dev = set(cfg.get("estados_desenvolvimento", ESTADOS_DESENVOLVIMENTO_PADRAO))
+    concluido = set(cfg.get("estados_concluidos") or ["Done"])
+
+    inicio = fim = conclusao = None
+    for t in sorted(estados, key=lambda t: t.get("em", "")):
+        if inicio is None and t["para"] in dev:
+            inicio = _data(t["em"])
+        elif inicio is not None and fim is None and t["para"] in concluido:
+            fim = _data(t["em"])
+        if conclusao is None and t["para"] in concluido:
+            conclusao = _data(t["em"])
+    dias = (fim - inicio).days if inicio and fim else None
+    return {"inicio": inicio, "fim": fim, "dias": dias, "conclusao": conclusao}
+
+
+def frase_de_tempo(wi: dict, fim_sprint=None) -> str:
+    """O unico texto que o gerador escreve: tempo, com a data de cada ponta.
+
+    `fim_sprint` marca a conclusao que aconteceu depois do encerramento: o
+    snapshot pode ser tirado dias depois, e o estado de hoje nao e o estado
+    do fechamento.
+    """
+    fmt = settings()["formato"]["data"]
+    t = tempo_de_desenvolvimento(wi)
+    if t is None:
+        return "Historico de estados nao coletado: tempo de desenvolvimento nao apurado."
+
+    def apos(d):
+        if fim_sprint and d and d > fim_sprint:
+            return f", depois do encerramento da sprint em {fim_sprint.strftime(fmt)}"
+        return ""
+
+    if t["inicio"] and t["fim"]:
+        dias = "1 dia" if t["dias"] == 1 else f"{t['dias']} dias"
+        if t["dias"] == 0:
+            dias = "menos de 1 dia"
+        return (f"Tempo de desenvolvimento: {dias}, da entrada em desenvolvimento em "
+                f"{t['inicio'].strftime(fmt)} a conclusao em {t['fim'].strftime(fmt)}"
+                f"{apos(t['fim'])}, segundo o historico do card.")
+    if t["inicio"]:
+        return (f"Em desenvolvimento desde {t['inicio'].strftime(fmt)}, sem conclusao "
+                f"registrada no historico do card.")
+    if t["conclusao"]:
+        return (f"O historico do card nao registra entrada em desenvolvimento, so a "
+                f"conclusao em {t['conclusao'].strftime(fmt)}{apos(t['conclusao'])}: "
+                f"tempo de desenvolvimento nao apurado.")
+    return ("O historico do card nao registra entrada em desenvolvimento: "
+            "tempo de desenvolvimento nao apurado.")
+
+
+def _todos_os_comentarios(wi: dict) -> list[str]:
+    linhas = []
+    comentarios = sorted(wi.get("_comments") or [],
+                         key=lambda c: str(c.get("createdDate", "")))
+    for c in comentarios:
+        texto = _texto_limpo(c)
+        if not texto:
+            continue
+        quando = str(c.get("createdDate", ""))[:10]
+        autor = (c.get("createdBy") or {}).get("displayName", "") \
+            if isinstance(c.get("createdBy"), dict) else ""
+        cabeca = " | ".join(x for x in (quando, autor) if x)
+        texto = texto.replace("--", "- -")  # nao fechar o comentario html
+        linhas.append(f"       [{cabeca}] {texto[:1500]}")
+    return linhas
+
+
+def _bloco_squad(wi: dict, fim_sprint=None) -> list[str]:
+    titulo = _campo(wi, "System.Title", f"Card {wi['id']}")
+    nome = (wi.get("_responsavel") or {}).get("nome") or "sem responsavel"
+    cabeca = [ATIVIDADE.format(titulo=titulo), "",
+              f"<!-- Card {wi['id']} | {_campo(wi, 'System.WorkItemType')} | "
+              f"{_campo(wi, 'System.State')} | {nome}"]
+    comentarios = _todos_os_comentarios(wi)
+    if comentarios:
+        cabeca.append(f"     Comentarios ({len(comentarios)}), do mais antigo ao mais recente:")
+        cabeca += comentarios
+    else:
+        cabeca.append("     Nenhum comentario no card.")
+    cabeca += _materia_prs(wi, fim_sprint)
+    cabeca += ["-->", ""]
+
+    if material_suficiente(wi):
+        return cabeca + [f"Responsavel: {nome}.", "",
+                         "O que foi feito, por que foi feito e o que ficou decidido, "
+                         "a partir dos comentarios e dos PRs acima.", "",
+                         frase_de_tempo(wi, fim_sprint), ""]
+    # Sem comentario suficiente, o bloco fica so com o que o board prova.
+    return cabeca + [f"Responsavel: {nome}.", "",
+                     "Os comentarios e os PRs do card nao descrevem o andamento da "
+                     "atividade. " + frase_de_tempo(wi, fim_sprint), ""]
+
+
+def _secao_4_squad(cards: list[dict], fim_sprint=None) -> list[str]:
+    por_grupo: dict[str, list[dict]] = {}
+    dicas: dict[str, str] = {}
+    for wi in cards:
+        f = wi.get("_frente") or {}
+        chave = f.get("chave", "sem-grupo")
+        por_grupo.setdefault(chave, []).append(wi)
+        dicas.setdefault(chave, f.get("dica", ""))
+
+    linhas: list[str] = []
+    ordem = sorted(por_grupo, key=lambda c: (-len(por_grupo[c]), c))
+    for i, chave in enumerate(ordem, 1):
+        nomes = sorted({(w.get("_responsavel") or {}).get("nome") or "sem responsavel"
+                        for w in por_grupo[chave]})
+        linhas += [f"### 4.{i} {FRENTE_INDEFINIDA}",
+                   f"Responsavel: {', '.join(nomes)}", ""]
+        if dicas.get(chave):
+            linhas += [f"<!-- Agrupamento do board: {dicas[chave]}. Agrupa, mas nao "
+                       "nomeia: de o nome da frente. -->", ""]
+        for wi in por_grupo[chave]:
+            linhas += _bloco_squad(wi, fim_sprint)
+    return linhas
+
+
+def _da_squad(items: list[dict], pessoas: list[str]) -> list[dict]:
+    if not pessoas:
+        return list(items)
+    vistos, saida = set(), []
+    for p in pessoas:
+        for wi in filtrar_por_pessoa(items, p):
+            if wi["id"] not in vistos:
+                vistos.add(wi["id"])
+                saida.append(wi)
+    return saida
+
+
+def rascunho_squad(snap: dict, pessoas: list[str]) -> str:
+    """Rascunho unico da review da squad, com os cards de todas as `pessoas`.
+
+    Sem `pessoas`, entram todos os cards da sprint.
+    """
+    board = snap["board"]
+    entregues = _da_squad(board.get("concluidos", []) + board.get("aguardando_validacao", []),
+                          pessoas)
+    em_aberto = _da_squad(board.get("ativos", []) + board.get("outros", []), pessoas)
+    nomes = sorted({(w.get("_responsavel") or {}).get("nome") or "" for w in
+                    entregues + em_aberto} - {""})
+    nao_achados = [p for p in pessoas if not _da_squad(
+        entregues + em_aberto, [p])]
+
+    sprint = str(snap.get("sprint", ""))
+    inicio, fim = _periodo(snap)
+    attrs = (board.get("iteration", {}) or {}).get("attributes", {}) or {}
+    fim_sprint = _data(attrs.get("finishDate", "")) if attrs.get("finishDate") else None
+    frontmatter, secoes = _fatiar(
+        path("templates", "sprint-review.md").read_text(encoding="utf-8"))
+    frontmatter = _preencher_frontmatter(frontmatter, {
+        "sprint": sprint,
+        "periodo": f"{inicio} a {fim}" if inicio and fim else "",
+        "autor": ", ".join(nomes),
+        "data": date.today().strftime(settings()["formato"]["data"]),
+        "snapshot": snap.get("_arquivo", ""),
+    })
+    frontmatter = [f"squad: {snap.get('squad', '')}" if l.startswith("squad:") else l
+                   for l in frontmatter]
+
+    partes = ["\n".join(frontmatter)]
+    for titulo, corpo in secoes:
+        if titulo.startswith("## 4."):
+            corpo = [""] + _secao_4_squad(entregues, fim_sprint)
+            if em_aberto:
+                corpo += ["### Atividades nao concluidas na sprint", ""]
+                for wi in em_aberto:
+                    corpo += _bloco_squad(wi, fim_sprint)
+        partes.append("\n".join(([titulo] if titulo else []) + corpo))
+
+    texto = "\n".join(partes).rstrip() + "\n"
+    for marcador, valor in (("{sprint}", sprint), ("{inicio}", inicio), ("{fim}", fim)):
+        if valor:
+            texto = texto.replace(marcador, valor)
+    if nao_achados:
+        texto += ("\n<!-- Pessoas sem nenhum card nesta sprint: "
+                  + ", ".join(nao_achados) + ". Conferir o identificador. -->\n")
+    return texto
+
+
+def salvar_squad(texto: str, snap: dict) -> str:
+    sprint = re.sub(r"[^A-Za-z0-9]+", "-", str(snap.get("sprint", "sprint"))).strip("-")
+    destino = path("outputs", f"sprint-review-{sprint}-squad.md")
+    destino.write_text(texto, encoding="utf-8")
+    return str(destino)
