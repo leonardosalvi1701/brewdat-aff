@@ -8,13 +8,13 @@ from urllib.parse import quote
 import requests
 
 from ..auth import cabecalho
-from ..config import env, settings
+from ..config import arquivo_da_squad, env, settings
 
 API = "7.1"
 
 
 def _conexao(var: str, cfg: dict, chave: str) -> str:
-    """Onde o board vive: variavel de ambiente primeiro, settings.yaml depois.
+    """Onde o board vive: variavel de ambiente primeiro, settings da squad depois.
 
     O endereco do board nao e segredo e e o mesmo para a squad inteira, entao
     o padrao fica versionado e ninguem precisa de `.env` para comecar. A
@@ -24,7 +24,7 @@ def _conexao(var: str, cfg: dict, chave: str) -> str:
     valor = os.getenv(var) or cfg.get(chave)
     if not valor:
         raise RuntimeError(
-            f"Sem {var}: nao esta no ambiente nem em config/settings.yaml "
+            f"Sem {var}: nao esta no ambiente nem em {arquivo_da_squad()} "
             f"({chave}).")
     return valor
 
@@ -234,8 +234,8 @@ class DevOpsClient:
     def set_tags(self, work_item_id: int, tags: str) -> dict:
         """Sobrescreve `System.Tags` com a string ja pronta (`tag1; tag2`).
 
-        Sobrescreve, nao funde: quem monta a lista final e `docs propose tag`,
-        no momento de propor, para que `docs show` exiba o valor exato que vai
+        Sobrescreve, nao funde: quem monta a lista final e `aff propose tag`,
+        no momento de propor, para que `aff show` exiba o valor exato que vai
         ser publicado. Ver ADR-0013.
         """
         url = f"{self.org_url}/{self._project}/_apis/wit/workitems/{work_item_id}"

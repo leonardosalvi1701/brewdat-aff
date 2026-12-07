@@ -50,6 +50,10 @@ PAPEIS_DIR = FONTE_DIR / "papeis"
 FERRAMENTAS_DIR = FONTE_DIR / "ferramentas"
 APROVACAO = FONTE_DIR / "aprovacao.yaml"
 
+# Todo nome que executa a CLI. `docs` e o nome antigo e continua instalado: sem
+# ele aqui, uma proposta seria decidida pelo nome antigo sem a pessoa ver.
+NOMES_DO_COMANDO = ("aff", "docs", "docsquad.cli")
+
 AVISO = "<!-- GERADO POR scripts/sync_agent_files.py. NAO EDITAR A MAO. -->"
 FONTE = "<!-- Fonte: agent_instructions/. Alterar la, depois rodar o script. -->"
 
@@ -216,13 +220,13 @@ def aprovacao() -> dict:
 def claude_settings() -> tuple[Path, str]:
     """Regra `ask`: o Claude Code pergunta antes, inclusive no modo automatico.
 
-    O curinga no comeco cobre `uv run docs`, `.venv/bin/docs` e comando
+    O curinga no comeco cobre `uv run aff`, `.venv/bin/aff` e comando
     composto. Preferencia pessoal vai em `.claude/settings.local.json`, que
     este script nao toca.
     """
     regras = []
     for comando in aprovacao()["comandos"]:
-        regras += [f"Bash(*docs {comando}*)", f"Bash(*docsquad.cli {comando}*)"]
+        regras += [f"Bash(*{nome} {comando}*)" for nome in NOMES_DO_COMANDO]
     # JSON nao tem comentario, e chave desconhecida pode invalidar o arquivo
     # inteiro. O aviso de gerado fica no docstring deste modulo.
     conteudo = {"permissions": {"ask": regras}}
@@ -245,7 +249,7 @@ def codex_rules() -> tuple[Path, str]:
             f"    pattern = {json.dumps([*prefixo, comandos])},",
             '    decision = "prompt",',
             '    justification = "Decidir proposta de escrita e da pessoa: '
-            'confira o docs show antes de aprovar. Ver ADR-0015.",',
+            'confira o aff show antes de aprovar. Ver ADR-0015.",',
             f"    match = [{json.dumps(exemplo)}],",
             ")",
             "",

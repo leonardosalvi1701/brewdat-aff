@@ -1,4 +1,4 @@
-# Comandos do docs que so rodam depois que a pessoa aprova na janela de
+# Comandos do aff que so rodam depois que a pessoa aprova na janela de
 # permissao da ferramenta de IA. Fonte unica: scripts/sync_agent_files.py gera
 # a partir daqui a regra de cada ferramenta. Ver ADR-0015.
 #
@@ -13,9 +13,13 @@ comandos:
   - reject
   - decidir
 
-# Jeitos de chamar o docs que aparecem na pratica. O Codex casa por prefixo
-# exato e precisa de cada um; Claude e Copilot casam por padrao.
+# Jeitos de chamar o aff que aparecem na pratica. O Codex casa por prefixo
+# exato e precisa de cada um; Claude e Copilot casam por padrao. `docs` e o nome
+# antigo do comando, ainda instalado: enquanto existir, fica nesta lista.
 prefixos:
+  - [aff]
+  - [uv, run, aff]
+  - [.venv/bin/aff]
   - [docs]
   - [uv, run, docs]
   - [.venv/bin/docs]

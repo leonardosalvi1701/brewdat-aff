@@ -8,6 +8,7 @@ aprovacao no comando e so no comando.
 import importlib.util
 import json
 import sys
+import tomllib
 from pathlib import Path
 
 import pytest
@@ -53,6 +54,8 @@ def test_hook_pede_aprovacao_em_toda_forma(comando, prefixo):
 @pytest.mark.parametrize("entrada", [
     {"toolName": "bash", "toolArgs": {"command": "docs propose comment 1 --file r.md"}},
     {"toolName": "bash", "toolArgs": {"command": "docs show abc123"}},
+    {"toolName": "bash", "toolArgs": {"command": "aff propose comment 1 --file r.md"}},
+    {"toolName": "bash", "toolArgs": {"command": "aff show abc123"}},
     {"toolName": "bash", "toolArgs": {"command": "mkdocs apply"}},
     {"toolName": "edit", "toolArgs": {"path": "README.md", "new_str": "docs approve abc"}},
     {},
@@ -65,7 +68,18 @@ def test_claude_pergunta_em_todo_comando():
     _, texto = sync.claude_settings()
     ask = json.loads(texto)["permissions"]["ask"]
     for comando in FONTE["comandos"]:
-        assert f"Bash(*docs {comando}*)" in ask
+        for nome in ("aff", "docs", "docsquad.cli"):
+            assert f"Bash(*{nome} {comando}*)" in ask
+
+
+def test_todo_comando_instalado_passa_pela_aprovacao():
+    """Nome novo no pyproject sem regra seria um jeito de decidir sem a pessoa."""
+    with open(RAIZ / "pyproject.toml", "rb") as fh:
+        instalados = tomllib.load(fh)["project"]["scripts"]
+    for nome in instalados:
+        assert nome in sync.NOMES_DO_COMANDO
+        assert [nome] in FONTE["prefixos"]
+        assert hook.padrao().search(f"{nome} approve abc123")
 
 
 def test_codex_tem_prompt_em_todo_prefixo():

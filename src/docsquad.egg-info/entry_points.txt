@@ -1,2 +1,3 @@
 [console_scripts]
+aff = docsquad.cli:app
 docs = docsquad.cli:app

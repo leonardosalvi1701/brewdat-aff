@@ -1,0 +1,50 @@
+# Processo da squad. Nada de segredo aqui, segredos ficam no .env.
+#
+# Troque cada PREENCHER_... e confira os estados contra os cards reais do board,
+# e nao contra o processo padrao do Azure DevOps: um estado que nao existe some
+# com o card da sprint review sem aviso. `aff config-check` falha enquanto
+# sobrar PREENCHER.
+#
+# As secoes de config/settings.yaml (usuarios, gate, formato) sao comuns a todas
+# as squads, e nao podem ser redefinidas aqui.
+
+squad:
+  nome: PREENCHER_NOME_DA_SQUAD
+
+devops:
+  org_url: https://dev.azure.com/AMBEV-SA
+  project: PREENCHER_PROJETO_NO_AZURE_DEVOPS
+  # como aparece no board, com espacos
+  team: PREENCHER_TIME_NO_AZURE_DEVOPS
+
+  # tipos de work item que a squad usa. O executor recusa criar card de outro.
+  tipos: [PREENCHER_TIPOS_DE_WORK_ITEM]
+
+  # entrega feita pela squad, esperando terceiro: QA ou liberacao em producao
+  estados_validacao: [PREENCHER_ESTADOS_DE_VALIDACAO]
+  # entregue de fato, aceite incluido
+  estados_concluidos: [Done]
+  estados_ativos: [PREENCHER_ESTADOS_ATIVOS]
+
+  # Transicoes que o executor pode aplicar depois de aprovadas, no formato
+  # [origem, destino]. Vazio e o comeco seguro: nenhuma. Transicao para estado
+  # concluido e recusada em toda squad, porque fechar card e decisao humana.
+  transicoes_permitidas: []
+  # Transicoes recusadas mesmo aprovadas, com mensagem propria.
+  transicoes_bloqueadas: []
+
+github:
+  # repos de onde vem a evidencia de commit, no formato org/repo. Pode ser vazio.
+  repos: []
+  janela_dias: 14
+
+databricks:
+  host: PREENCHER_URL_DO_WORKSPACE # https://<workspace>.azuredatabricks.net
+  # nome do perfil SSO que o setup cria em ~/.databrickscfg
+  perfil: PREENCHER_NOME_DO_PERFIL
+  # {usuario} vira o login de quem esta autenticado: cada pessoa le e escreve so
+  # na propria pasta, criada pelo setup.
+  paths:
+    - /Workspace/Users/{usuario}/aff
+  escrita_permitida:
+    - /Workspace/Users/{usuario}/aff/escritos

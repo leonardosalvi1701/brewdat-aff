@@ -1,0 +1,28 @@
+# O que a Revenue soma as rubricas comuns de agent_instructions/rubricas/.
+# As metricas daqui entram no mesmo veredito das comuns.
+
+negocio:
+  - id: modelos_de_desconto_e_quantidade
+    descricao: "Modelo de desconto e modelo de quantidade permanecem distinguiveis"
+    alvo: 1.0
+    bloqueante: true
+
+tecnico:
+  - id: notacao_da_squad
+    descricao: "Simbolos usados com o significado da squad"
+    alvo: 1.0
+    bloqueante: true
+    simbolos: ["beta_1", "gamma", "epsilon", "d", "u", "P(d)", "Qmin", "V0"]
+    nota: "beta_1 vem de experimento randomizado; features de perfil vem de historico"
+
+  - id: grao_canonico
+    descricao: "Afirmacao empirica no grao canonico, ou com o grao diferente declarado"
+    alvo: 1.0
+    bloqueante: true
+    nota: "grao canonico: cod_unb x cod_pdv x cod_abrev_prod x id_menu"
+
+  - id: qualificadores_summer
+    descricao: "Numero do Summer citado com anchor_depth_pct e distincao E versus r"
+    alvo: 1.0
+    bloqueante: true
+    nota: "E e r sao grandezas diferentes da mesma celula. Ver knowledge/dossies/"

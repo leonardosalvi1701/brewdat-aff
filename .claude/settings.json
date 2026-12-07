@@ -1,12 +1,16 @@
 {
   "permissions": {
     "ask": [
+      "Bash(*aff approve*)",
       "Bash(*docs approve*)",
       "Bash(*docsquad.cli approve*)",
+      "Bash(*aff apply*)",
       "Bash(*docs apply*)",
       "Bash(*docsquad.cli apply*)",
+      "Bash(*aff reject*)",
       "Bash(*docs reject*)",
       "Bash(*docsquad.cli reject*)",
+      "Bash(*aff decidir*)",
       "Bash(*docs decidir*)",
       "Bash(*docsquad.cli decidir*)"
     ]

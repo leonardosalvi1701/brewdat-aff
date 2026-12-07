@@ -2,6 +2,7 @@
 # Objetivo: nada e afirmado sem lastro e nada contradiz decisao vigente.
 # Custo do erro: um par tecnico identifica a falha e a credibilidade do trabalho cai.
 # Vies deliberado: prefere manter precisao a facilitar leitura.
+# Vale para toda squad. A squad soma as dela em squads/<squad>/rubrica.yaml.
 
 agente: revisor-tecnico
 saida: estruturada
@@ -16,37 +17,31 @@ metricas:
     descricao: "Nenhuma afirmacao contradiz ADR de status 'vigente'"
     alvo: 0
     bloqueante: true
-    como_medir: "cruzar com decisions/_index.yaml"
+    como_medir: "cruzar com decisions/_index.yaml e squads/<squad>/decisions/_index.yaml"
 
   - id: notacao_consistente
     descricao: "Notacao matematica uniforme"
     alvo: 1.0
     bloqueante: true
-    simbolos: ["beta_1", "gamma", "epsilon", "d", "u", "P(d)", "Qmin", "V0"]
+    nota: "os simbolos da squad, quando houver, estao em squads/<squad>/rubrica.yaml"
 
   - id: grao_e_janela
     descricao: "Toda afirmacao empirica declara grao e janela temporal"
     alvo: 1.0
     bloqueante: true
-    nota: "grao canonico: cod_unb x cod_pdv x cod_abrev_prod x id_menu"
-
-  - id: qualificadores_summer
-    descricao: "Numero do Summer citado com anchor_depth_pct e distincao E versus r"
-    alvo: 1.0
-    bloqueante: true
+    nota: "o grao canonico da squad, quando houver, esta em squads/<squad>/rubrica.yaml"
 
   - id: nomes_de_sistema_rastreaveis
     descricao: "Todo nome de sistema ou produto citado bate com o card, tag, area path ou glossario de origem, nunca inferido por familiaridade"
     alvo: 1.0
     bloqueante: true
-    como_medir: "cruzar cada nome de sistema citado no texto contra Title/Tags/AreaPath do card fonte, ou config/glossario.yaml"
-    nota: "categoria aberta apos review-log/2026-09-09-sprint-review-S4-Q3-26-REVENUE-DI-alice.md (Otimizador de Volume citado no lugar de Otimizador de Cobertura)"
+    como_medir: "cruzar cada nome de sistema citado no texto contra Title/Tags/AreaPath do card fonte, ou squads/<squad>/glossario.yaml"
 
   - id: causalidade_declarada
     descricao: "Alegacao causal so onde ha desenho causal; correlacional declarado como tal"
     alvo: 1.0
     bloqueante: true
-    nota: "beta_1 vem de experimento randomizado; features de perfil vem de historico"
+    nota: "coeficiente de experimento randomizado suporta alegacao causal; variavel que vem de historico nao"
 
   - id: reprodutibilidade
     descricao: "Resultado apresentado indica como reproduzi-lo"

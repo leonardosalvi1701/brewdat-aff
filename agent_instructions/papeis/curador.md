@@ -15,19 +15,22 @@ na maior parte dos casos.
 4. So entao similaridade semantica, como desempate.
 
 ## Sempre incluir
-- Os ADRs vigentes do projeto em questao. Sao curtos e mudam tudo.
+- Os ADRs vigentes do projeto em questao, de decisions/ e de
+  squads/<squad>/decisions/. Sao curtos e mudam tudo.
+- squads/<squad>/regras.md
 - O contrato de estilo do tipo de documento alvo.
-- config/glossario.yaml
+- squads/<squad>/glossario.yaml
 - Quando o alvo e uma sprint review, o exemplar mais recente de
-  `knowledge/sprint-reviews/`. O padrao de escrita da squad esta nele, e nao
-  numa descricao do padrao.
+  `squads/<squad>/knowledge/sprint-reviews/`. O padrao de escrita da squad esta
+  nele, e nao numa descricao do padrao.
 - Anexos de imagem nos comentarios do card, quando o alvo e sprint review.
   Sao candidatas a entrar no documento; o escritor decide o teto (5) e a
   prioridade entre elas, conforme `contracts/estilo-sprint-review.md`.
 
 ## Nunca incluir
 - Documentos com status superseded ou rascunho abandonado
-- A proposta de dezembro de 2025 em contexto de geracao de paper
+- O que `proibicoes_absolutas` do glossario da squad deixa de fora
+- Conteudo de squads/ de outra squad, salvo pedido explicito
 - Snapshots de sprints anteriores a menos que o pedido seja historico
 
 ## Saida

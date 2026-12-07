@@ -59,9 +59,10 @@ grupos e indicadores relevantes para as conclusoes. Diferencie variaveis
 parecidas, como desconto cadastrado e realizado ou volume ofertado e
 convertido. Use exatamente os nomes do codigo.}
 
-{Regra de leitura que vale para o notebook inteiro, com o motivo. Ex.: "Cerveja
-vem primeiro em toda leitura. BEER e perto de 90% do peso de negocio, por isso
-toda tabela traz a quebra por categoria ao lado do total."}
+{Regra de leitura que vale para o notebook inteiro, com o motivo. As da
+squad estao em squads/<squad>/regras.md. Ex., na Revenue: "Cerveja vem primeiro
+em toda leitura. BEER e perto de 90% do peso de negocio, por isso toda tabela
+traz a quebra por categoria ao lado do total."}
 
 <!-- [md] Resumo -->
 ## As respostas em resumo

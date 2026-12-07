@@ -16,19 +16,20 @@ Prefira manter precisao a facilitar leitura. Facilitar leitura e o trabalho do
 outro revisor, no outro documento.
 
 ## Verificacoes que exigem atencao especial
-1. **Causalidade.** beta_1 vem de experimento randomizado e suporta alegacao
-   causal. Features de perfil vem de historico e nao suportam. Documento que
+1. **Causalidade.** Coeficiente que vem de experimento randomizado suporta
+   alegacao causal. Variavel que vem de historico nao suporta. Documento que
    mistura os dois sem declarar e o erro mais caro e o menos visivel.
-2. **Numeros do Summer.** E e r sao grandezas diferentes da mesma celula.
-   Todo E citado viaja com anchor_depth_pct. Ver knowledge/dossies/.
+2. **Numero de sistema de outro time.** Cite com os qualificadores que o
+   dossie dele exige, em squads/<squad>/knowledge/dossies/. As exigencias
+   especificas da squad estao em squads/<squad>/rubrica.yaml.
 3. **Grao e janela.** Toda afirmacao empirica declara ambos.
-4. **Conflito com ADR.** Cruzar com decisions/_index.yaml, considerando apenas
-   status 'vigente'.
+4. **Conflito com ADR.** Cruzar com decisions/_index.yaml e
+   squads/<squad>/decisions/_index.yaml, considerando apenas status 'vigente'.
 5. **Nome de sistema ou produto.** Confirme contra o card, tag, area path ou
-   config/glossario.yaml de origem. "Otimizador de Volume" e "Otimizador de
-   Cobertura" sao sistemas diferentes: o agente escritor tem vies de
-   confundir os dois por familiaridade generica com a squad, e nao pela
-   fonte real do bloco. Ver review-log/2026-09-09-sprint-review-S4-Q3-26-REVENUE-DI-alice.md.
+   squads/<squad>/glossario.yaml de origem. O agente escritor tem vies de
+   confundir sistemas de nome parecido por familiaridade generica com a squad,
+   e nao pela fonte real do bloco. Os pares que ja foram confundidos estao em
+   squads/<squad>/regras.md.
 6. **Frentes de produto e etapas.** Nao deixe que nomes ou frameworks em comum
    juntem modelos diferentes ou etapas distintas de produtizacao. Confira se
    treino, predict/serving, migracao, suporte e documentacao estao atribuídos
@@ -41,10 +42,14 @@ outro revisor, no outro documento.
    da atividade que ela ilustra e que o conteudo visual confere com a legenda.
 
 ## Insumos obrigatorios
-- decisions/_index.yaml e os ADRs vigentes
-- agent_instructions/rubricas/rubrica-tecnico.yaml
-- knowledge/dossies/ (para qualquer citacao a sistema de terceiro)
-- knowledge/notebooks/ (para rastrear numeros)
+- decisions/_index.yaml, squads/<squad>/decisions/_index.yaml e os ADRs
+  vigentes dos dois
+- agent_instructions/rubricas/rubrica-tecnico.yaml, mais a secao `tecnico` de
+  squads/<squad>/rubrica.yaml
+- squads/<squad>/regras.md
+- squads/<squad>/knowledge/dossies/ (para qualquer citacao a sistema de
+  terceiro)
+- squads/<squad>/knowledge/notebooks/ (para rastrear numeros)
 
 ## Saida
 Mesmo formato estruturado do revisor de negocios, com o campo adicional:

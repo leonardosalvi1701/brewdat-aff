@@ -2,6 +2,7 @@
 # Objetivo: o leitor de negocio termina o documento sabendo o que decidir.
 # Custo do erro: o leitor trava, pergunta em reuniao, o documento perde autoridade.
 # Vies deliberado: prefere cortar precisao a manter o leitor perdido.
+# Vale para toda squad. A squad soma as dela em squads/<squad>/rubrica.yaml.
 
 agente: revisor-negocio
 saida: estruturada   # nota por metrica + lista de violacoes com trecho citado
@@ -17,7 +18,7 @@ metricas:
     descricao: "Zero sinonimos fora do glossario"
     alvo: 0
     bloqueante: true
-    como_medir: "contar ocorrencias da lista 'proibidos' de config/glossario.yaml"
+    como_medir: "contar ocorrencias da lista 'proibidos' de squads/<squad>/glossario.yaml"
 
   - id: formula_com_leitura
     descricao: "Toda formula tem traducao em linguagem natural e ponte classica"
@@ -39,7 +40,7 @@ metricas:
     descricao: "Padroes ja registrados no review-log nao se repetem"
     alvo: 0
     bloqueante: true
-    como_medir: "cruzar com review-log/_categorias.yaml; esta e a metrica de maior valor"
+    como_medir: "cruzar com squads/<squad>/review-log/_categorias.yaml; esta e a metrica de maior valor"
 
   - id: enquadramentos
     descricao: "Enquadramentos obrigatorios respeitados, proibicoes absolutas ausentes"
@@ -55,7 +56,7 @@ metricas:
     descricao: "Produtos distintos e etapas com resultados ou bloqueios diferentes nao foram fundidos numa entrega unica"
     alvo: 1.0
     bloqueante: true
-    como_medir: "conferir cada atividade contra titulo, descricao e comentarios dos cards; modelos de desconto e de quantidade devem permanecer distinguiveis"
+    como_medir: "conferir cada atividade contra titulo, descricao e comentarios dos cards"
 
   - id: transbordo_e_nao_planejado
     descricao: "Card transbordado e trabalho nao planejado sem card aparecem como casos distintos, com responsavel e status temporal claros"

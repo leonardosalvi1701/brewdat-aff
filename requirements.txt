@@ -1,7 +1,7 @@
-# Dependencias Python do docsquad.
+# Dependencias Python do AFF (pacote docsquad).
 #
 # Espelha [project.dependencies] do pyproject.toml: ao mudar uma, mudar a outra.
-# O `-e .` no fim instala o proprio repo e cria o comando `docs`.
+# O `-e .` no fim instala o proprio repo e cria o comando `aff`.
 #
 #   pip install -r requirements.txt
 #

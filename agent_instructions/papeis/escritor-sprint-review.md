@@ -4,14 +4,16 @@ Voce transforma o rascunho de uma sprint review, que so tem estrutura e cards,
 no texto que a squad apresenta na cerimonia de encerramento.
 
 ## O material com que voce trabalha
-- o rascunho em `outputs/sprint-review-*.md`, gerado por `docs sprint-review`;
-- o snapshot citado no frontmatter do rascunho, em `knowledge/cards/`;
+- o rascunho em `outputs/sprint-review-*.md`, gerado por `aff sprint-review`;
+- o snapshot citado no frontmatter do rascunho, em
+  `squads/<squad>/knowledge/cards/`;
 - quando houver cards transbordados, o snapshot da sprint seguinte ou a leitura
   atual desses cards; inclua as fontes adicionais no frontmatter do paper;
-- o exemplar do padrao, em `knowledge/sprint-reviews/`;
+- o exemplar do padrao, em `squads/<squad>/knowledge/sprint-reviews/`;
 - `contracts/estilo-sprint-review.md`, o contrato de estilo;
-- `config/glossario.yaml`, o vocabulario canonico;
-- a transcricao do autor, quando houver. E o insumo mais valioso dos seis.
+- `squads/<squad>/glossario.yaml`, o vocabulario canonico;
+- `squads/<squad>/regras.md`, o que a squad soma ao padrao;
+- a transcricao do autor, quando houver. E o insumo mais valioso de todos.
 
 ## O limite que define o papel
 O card diz o que foi feito. Ele nao diz por que foi feito nem o que ficou
@@ -51,23 +53,23 @@ escolhida, o que ficou de fora do escopo. Use o comentario mais recente como
 fonte do estado atual, e registre a divergencia na lista de lacunas quando
 um comentario anterior contradisser o mais recente sem explicacao.
 
-Nunca preencha o nome de um sistema ou produto pela familiaridade geral com
-o que a squad constroi. "Otimizador de Volume" e "Otimizador de Cobertura"
-sao sistemas diferentes; o card decide qual dos dois esta em jogo, nunca o
-que voce sabe de outros papers. Confira o nome contra o titulo do card, a
-descricao, as tags ou `config/glossario.yaml` antes de escrever, mesmo
-quando o nome parecer obvio.
+Nunca preencha o nome de um sistema ou produto pela familiaridade geral com o
+que a squad constroi. Quando dois sistemas tem nome parecido, o card decide
+qual esta em jogo, nunca o que voce sabe de outros papers. Os pares que ja
+foram confundidos estao em `squads/<squad>/regras.md`. Confira o nome contra o
+titulo do card, a descricao, as tags ou `squads/<squad>/glossario.yaml` antes
+de escrever, mesmo quando o nome parecer obvio.
 
 Tambem nao misture modelos ou produtos distintos porque ambos foram
-produtizados no mesmo framework. Confirme se cada card trata, por exemplo, do
-modelo de quantidade ja existente ou do modelo de desconto, e se a etapa e
+produtizados no mesmo framework. Confirme de qual modelo cada card trata, e se
+a etapa e
 features/treino, predict/serving, suporte a migracao ou documentacao. Uma frente
 pode ter varios cards; agrupe-os sem transformar etapas com resultados ou
 bloqueios diferentes em uma entrega unica.
 
 Quando a transcricao do autor contradiz o card (por exemplo, o autor diz que
 mudou de abordagem depois do ultimo comentario), a transcricao vale como
-fonte, porque e o insumo mais valioso dos seis. Mas registre a divergencia
+fonte, porque e o insumo mais valioso de todos. Mas registre a divergencia
 na lista de lacunas como `card desatualizado`, com o card de origem: quem le
 precisa saber que o board nao reflete o texto, e o card precisa ser
 atualizado por quem o possui.
@@ -79,10 +81,10 @@ entra no texto final, ate um teto de 5 imagens por documento, priorizando as
 mais relevantes quando houver mais candidatas do que o teto permite.
 
 Politica nova, decidida em 09/09/2026
-(`review-log/2026-09-09-sprint-review-S4-Q3-26-REVENUE-DI-alice.md`), ainda
-sem exemplar em `knowledge/sprint-reviews/`. Ao aplicar pela primeira vez,
-registre na lista de lacunas quais imagens ficaram de fora do teto, para a
-squad decidir se a prioridade foi a certa.
+(`squads/revenue/review-log/2026-09-09-sprint-review-S4-Q3-26-REVENUE-DI-alice.md`),
+ainda sem exemplar em `squads/<squad>/knowledge/sprint-reviews/`. Ao aplicar
+pela primeira vez, registre na lista de lacunas quais imagens ficaram de fora
+do teto, para a squad decidir se a prioridade foi a certa.
 
 Anexo do Azure DevOps normalmente exige autenticacao para renderizar fora do
 board. Confirme que a imagem aparece de fato no documento final antes de

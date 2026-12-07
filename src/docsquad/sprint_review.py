@@ -1,7 +1,7 @@
 """Rascunho de sprint review a partir de um snapshot.
 
 O padrao e o de `templates/sprint-review.md`, que reproduz o paper real da
-squad. O exemplar vive em `knowledge/sprint-reviews/`.
+squad. O exemplar vive em `squads/<squad>/knowledge/sprint-reviews/`.
 
 Este modulo faz so o trabalho mecanico: descobrir quais cards sao da pessoa,
 agrupa-los por frente e montar o esqueleto da secao 4 com um bloco por
@@ -119,9 +119,9 @@ def _secao_4(cards: list[dict], pessoa: str, commits_disponiveis: bool) -> list[
                        f"board: {dicas[chave]}.",
                        "     Isso agrupa, mas nao nomeia: o card pai da squad e um OKR "
                        "do trimestre.",
-                       "     De o nome da frente como ela aparece no paper, por exemplo "
-                       '"Modelo de Volume",',
-                       '     "Promo Removal" ou "Otimizador de Cobertura". -->',
+                       "     De o nome da frente como ela aparece no paper. As da "
+                       "squad estao",
+                       "     em squads/<squad>/regras.md. -->",
                        ""]
         for wi in por_grupo[chave]:
             linhas += _bloco(wi, commits_disponiveis)

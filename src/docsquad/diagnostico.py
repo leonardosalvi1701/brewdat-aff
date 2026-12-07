@@ -1,4 +1,4 @@
-"""Diagnostico do ambiente, para o `docs config-check`.
+"""Diagnostico do ambiente, para o `aff config-check`.
 
 Cada verificacao devolve achados com nivel, assunto e texto, e o texto de uma
 falha diz o que fazer. A saida e feita para ser colada inteira num pedido de
@@ -20,7 +20,8 @@ from urllib.parse import urlparse
 
 import requests
 from . import auth
-from .config import ROOT, perfil_databricks
+from .config import (ROOT, arquivo_da_squad, host_databricks, perfil_databricks,
+                     squad_ativa)
 
 OK, AVISO, FALHA = "ok", "aviso", "falha"
 
@@ -144,7 +145,7 @@ def checar_host(host: str) -> list[Achado]:
     foi enviada. A causa fica longe do sintoma.
     """
     if not host:
-        return [Achado(FALHA, "DATABRICKS_HOST", "em branco no .env.")]
+        return [Achado(FALHA, "DATABRICKS_HOST", f"em branco no .env, e sem databricks.host em {arquivo_da_squad()}.")]
     u = urlparse(host.strip())
     problemas = []
     if u.scheme != "https":
@@ -165,12 +166,12 @@ def checar_perfil(nome: str, origem: str, no_terminal: str,
         achados.append(Achado(
             AVISO, "perfil",
             f"o terminal exporta DATABRICKS_CONFIG_PROFILE={no_terminal}, mas o "
-            f"docs usa databricks.perfil={nome} de {origem}. Comandos da CLI "
+            f"aff usa databricks.perfil={nome} de {origem}. Comandos da CLI "
             "chamados sem `--profile` podem usar o perfil exportado; remova a "
             "variavel com `unset DATABRICKS_CONFIG_PROFILE`."))
     if not nome:
         achados.append(Achado(FALHA, "perfil",
-                              "databricks.perfil em branco em config/settings.yaml. "
+                              f"databricks.perfil em branco em {arquivo_da_squad()}. "
                               "Defina o nome do perfil e rode scripts/preparar_ambiente.sh."))
         return achados
     if perfis is None:
@@ -188,8 +189,8 @@ def checar_perfil(nome: str, origem: str, no_terminal: str,
     if p["tipo"] not in auth.TIPOS_SSO:
         achados.append(Achado(
             FALHA, "perfil",
-            f"`{nome}` usa auth_type={p['tipo']}, e o docs precisa de login SSO. "
-            "Defina outro nome em databricks.perfil no settings.yaml e rode "
+            f"`{nome}` usa auth_type={p['tipo']}, e o aff precisa de login SSO. "
+            f"Defina outro nome em databricks.perfil em {arquivo_da_squad()} e rode "
             "scripts/preparar_ambiente.sh."))
         return achados
     if host and _host_normal(p["host"]) != _host_normal(host):
@@ -200,6 +201,26 @@ def checar_perfil(nome: str, origem: str, no_terminal: str,
         return achados
     achados.append(Achado(OK, "perfil", f"{nome} (do {origem}), SSO, {p['host']}"))
     return achados
+
+
+# ---------- squad ----------
+
+def _por_preencher(valor, caminho: str = "") -> list[str]:
+    if isinstance(valor, dict):
+        return [c for k, v in valor.items()
+                for c in _por_preencher(v, f"{caminho}.{k}" if caminho else str(k))]
+    if isinstance(valor, list):
+        return [caminho] if any(_por_preencher(v, caminho) for v in valor) else []
+    return [caminho] if "PREENCHER" in str(valor) else []
+
+
+def checar_squad(cfg: dict) -> list[Achado]:
+    """Qual squad esta em uso, e se a configuracao dela saiu do modelo inteira."""
+    faltam = _por_preencher({k: v for k, v in cfg.items() if k != "usuarios"})
+    if faltam:
+        return [Achado(FALHA, "squad",
+                       f"preencha {', '.join(faltam)} em {arquivo_da_squad()}.")]
+    return [Achado(OK, "squad", f"{cfg['squad']['nome']} (squads/{squad_ativa()}/)")]
 
 
 # ---------- repositorio ----------
@@ -236,7 +257,7 @@ def checar_repo() -> list[Achado]:
         return [Achado(AVISO, "repo", "nao consegui consultar o git.")]
     ressalva = "" if buscou else " (sem acesso ao remoto, comparado com a ultima busca)"
     if atras:
-        config = _git("diff", "--name-only", f"HEAD...{ref}", "--", "config/").stdout.split()
+        config = _git("diff", "--name-only", f"HEAD...{ref}", "--", "config/", "squads/").stdout.split()
         motivo = (f" A config mudou no remoto ({', '.join(config)}), e a local "
                   "pode apontar para caminho que nao existe mais." if config else "")
         return [Achado(AVISO, "repo",
@@ -261,14 +282,14 @@ def contexto_perfil() -> tuple[str, str, str, str]:
     no_ambiente = os.getenv("DATABRICKS_CONFIG_PROFILE", "").strip()
     no_terminal = no_ambiente if no_ambiente != nome else ""
     # O host e o que o cliente vai usar de fato, venha de onde vier.
-    host = os.getenv("DATABRICKS_HOST", "").strip()
+    host = host_databricks()
     return nome, origem, no_terminal, host
 
 
 # ---------- caminho de escrita ----------
 
 def checar_caminho_escrita(alvo: str, prefixos: list[str]) -> str | None:
-    """Erro para `docs propose notebook`, ou None se o caminho passa.
+    """Erro para `aff propose notebook`, ou None se o caminho passa.
 
     Antecipa o que o Executor barra no `apply`, para a proposta errada nao
     chegar a ser aprovada. Nao substitui o portao: aqui `{usuario}` aceita
