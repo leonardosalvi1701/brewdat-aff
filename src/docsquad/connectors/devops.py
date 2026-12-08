@@ -255,8 +255,15 @@ class DevOpsClient:
     # ---------- ESCRITA (so chamada pelo Executor) ----------
 
     def add_comment(self, work_item_id: int, text: str) -> dict:
+        """Publica o comentario como Markdown, que e o formato da proposta.
+
+        Sem `format`, o DevOps grava como HTML, e negrito e tabela aparecem no
+        card como asterisco e barra. 0 e Markdown, 1 e HTML, e o parametro so
+        existe a partir da versao preview.4 do recurso.
+        """
         url = f"{self.org_url}/{self._project}/_apis/wit/workItems/{work_item_id}/comments"
-        return self._post(url, {"text": text}, **{"api-version": "7.1-preview.3"})
+        return self._post(url, {"text": text},
+                          **{"format": 0, "api-version": "7.2-preview.4"})
 
     def set_state(self, work_item_id: int, new_state: str) -> dict:
         url = f"{self.org_url}/{self._project}/_apis/wit/workitems/{work_item_id}"
@@ -288,6 +295,11 @@ class DevOpsClient:
             {"op": "add", "path": "/fields/System.Title", "value": title},
             {"op": "add", "path": "/fields/System.Description", "value": description},
         ]
+        if description:
+            # O padrao da API e HTML, e templates/card.md e Markdown.
+            patch.append({"op": "add",
+                          "path": "/multilineFieldsFormat/System.Description",
+                          "value": "Markdown"})
         if iteration:
             patch.append({"op": "add", "path": "/fields/System.IterationPath",
                           "value": iteration})

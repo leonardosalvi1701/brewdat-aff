@@ -42,3 +42,39 @@ def test_org_url_sem_barra_final():
 def test_time_ausente_cai_para_o_projeto():
     c = DevOpsClient(org_url=ORG, project=PROJETO, team=None, pat="fake")
     assert c.team == PROJETO
+
+
+def test_comentario_e_publicado_como_markdown(client, monkeypatch):
+    """Sem `format=0` o DevOps grava HTML, e a tabela sai como texto corrido."""
+    chamadas = []
+
+    class Resposta:
+        def raise_for_status(self):
+            pass
+
+        def json(self):
+            return {"id": 1}
+
+    def post(url, **kwargs):
+        chamadas.append((url, kwargs))
+        return Resposta()
+
+    monkeypatch.setattr(client.s, "post", post)
+    client.add_comment(123, "**Status:** ok")
+
+    url, kwargs = chamadas[0]
+    assert url.endswith("/workItems/123/comments")
+    assert kwargs["json"] == {"text": "**Status:** ok"}
+    assert kwargs["params"] == {"format": 0, "api-version": "7.2-preview.4"}
+
+
+def test_descricao_de_card_novo_e_markdown(client, monkeypatch):
+    enviados = []
+    monkeypatch.setattr(client, "_patch", lambda url, body: enviados.append(body) or {})
+    client.create_work_item("Bug", "Tema | acao", description="## Descricao")
+    client.create_work_item("Bug", "Tema | acao")
+
+    formato = {"op": "add", "path": "/multilineFieldsFormat/System.Description",
+               "value": "Markdown"}
+    assert formato in enviados[0]
+    assert formato not in enviados[1]
