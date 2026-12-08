@@ -35,7 +35,7 @@ def test_perfil_azure_cli_falha_e_sugere_perfil_sso():
     achados = diag.checar_perfil("azcli", ".env", "", PERFIS, HOST)
     assert niveis(achados) == [diag.FALHA]
     assert "login SSO" in achados[0].texto
-    assert "databricks.perfil" in achados[0].texto
+    assert "Servem para este workspace: sso." in achados[0].texto
 
 
 def test_host_do_perfil_diferente_do_env_falha():
@@ -83,6 +83,23 @@ def test_terminal_nao_substitui_perfil_em_branco(monkeypatch):
     monkeypatch.setattr(config, "settings", lambda: {"databricks": {"perfil": ""}})
     monkeypatch.setenv("DATABRICKS_CONFIG_PROFILE", "do-terminal")
     assert config.perfil_databricks() == ("", "")
+
+
+def test_perfil_da_pessoa_ganha_do_padrao_da_squad(monkeypatch):
+    monkeypatch.setattr(config, "settings", lambda: {
+        "databricks": {"perfil": "revenue"}, "usuarios": {"databricks_perfil": "meu"}})
+    assert config.perfil_databricks() == ("meu", config.USUARIOS_LOCAL)
+
+
+def test_variaveis_que_passam_na_frente_geram_aviso(monkeypatch):
+    monkeypatch.delenv("DATABRICKS_TOKEN", raising=False)
+    monkeypatch.setenv("DATABRICKS_HOST", HOST + "/")
+    assert diag.checar_variaveis(HOST) == []
+    monkeypatch.setenv("DATABRICKS_TOKEN", "dapi-nao-pode-vazar")
+    monkeypatch.setenv("DATABRICKS_HOST", "https://adb-2.azuredatabricks.net")
+    achados = diag.checar_variaveis(HOST)
+    assert niveis(achados) == [diag.AVISO, diag.AVISO]
+    assert "dapi" not in repr(achados)
 
 
 # ---------- caminho de escrita ----------

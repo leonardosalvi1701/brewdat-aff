@@ -1,13 +1,19 @@
 # Modelo dos identificadores pessoais. Nao edite este arquivo.
 #
 # scripts/preparar_ambiente.sh copia este modelo para config/usuarios.local.yaml,
-# que fica fora do git, e para ate os cinco campos estarem preenchidos. O docs
-# junta esses valores ao config/settings.yaml na leitura.
+# que fica fora do git, e para ate github e git_email estarem preenchidos. Os
+# demais campos ele le das contas ja autenticadas, pede a sua confirmacao e
+# grava. O aff junta esses valores ao config/settings.yaml na leitura.
 #
 # Sao identificadores, nao segredos: nada de token, senha ou chave aqui.
 usuarios:
-  azure: "PREENCHER_EMAIL_DA_CONTA_AZURE" # exemplo: nome.sobrenome@ambevtech.com.br
-  databricks: "PREENCHER_EMAIL_DO_USUARIO_DATABRICKS" # exemplo: nome.sobrenome@ambevtech.com.br
+  # Preencha estes dois.
   github: "PREENCHER_LOGIN_DO_GITHUB" # o login, sem @ e sem e-mail
-  devops_email: "PREENCHER_EMAIL_DO_AZURE_DEVOPS" # exemplo: nome.sobrenome@ambevtech.com.br
   git_email: "PREENCHER_EMAIL_DO_GIT" # o e-mail dos seus commits
+
+  # Pode deixar como esta: o script preenche depois que voce confirmar.
+  azure: "PREENCHER_EMAIL_DA_CONTA_AZURE"
+  databricks: "PREENCHER_EMAIL_DO_USUARIO_DATABRICKS"
+  databricks_perfil: "" # seu perfil em ~/.databrickscfg; vazio = o padrao da squad
+  devops_nome: "PREENCHER_NOME_NO_AZURE_DEVOPS" # como aparece nos cards
+  devops_email: "PREENCHER_EMAIL_DO_AZURE_DEVOPS" # em parte das contas e a matricula

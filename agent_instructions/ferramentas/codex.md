@@ -15,6 +15,12 @@ em `agent_instructions/rubricas/`.
 O Codex nao acrescenta trailer de autoria por padrao. A regra do contrato vale
 do mesmo jeito: nenhuma linha de coautoria de IA na mensagem.
 
+## Sandbox e az
+O `az` grava log e cache em `~/.azure` a cada comando. Com essa pasta bloqueada
+pelo sandbox ele quebra mesmo com o login valido, e o `aff` responde que o `az`
+nao conseguiu gravar na pasta dele. Nao pedir novo `az login` nesse caso: pedir
+a pessoa permissao para rodar o comando fora do sandbox.
+
 ## Aprovacao
 `.codex/rules/docsquad.rules`, gerado, tem `prefix_rule` com
 `decision = "prompt"` para `aff approve`, `apply`, `reject` e `decidir`, em

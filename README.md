@@ -66,7 +66,7 @@ cd brewdat-aff
 #    --squad e o nome da sua pasta em squads/
 scripts/preparar_ambiente.sh --squad revenue
 
-# 3. editar config/usuarios.local.yaml: trocar os cinco PREENCHER_...
+# 3. editar config/usuarios.local.yaml: preencher github e git_email
 #    pelos seus dados
 
 # 4. rodar o script de novo: instala, faz os logins e confere tudo
@@ -163,9 +163,9 @@ comando SSO abre o fluxo do navegador e nao aceita o e-mail como argumento; o
 script consulta `databricks current-user me` depois do login e para se a conta
 nao corresponder a `usuarios.databricks`.
 
-1. O nome do perfil e configurado em `databricks.perfil` no
-   `squads/<squad>/settings.yaml`. O script cria ou autentica essa entrada em
-   `~/.databrickscfg`. Para criar a mao, trocar ou recriar, ver
+1. O script reaproveita um perfil SSO que voce ja tenha para o workspace da
+   squad e grava o nome em `usuarios.databricks_perfil`. So cria outro se
+   nenhum servir. Para criar a mao, trocar ou recriar, ver
    [Criar o perfil do Databricks](#criar-o-perfil-do-databricks).
 2. O workspace e `databricks.host`, no mesmo arquivo. `DATABRICKS_HOST` no
    `.env`, se preenchido, tem precedencia.
@@ -176,8 +176,7 @@ nao corresponder a `usuarios.databricks`.
    ```bash
    databricks workspace mkdirs "/Workspace/Users/<seu login>/aff" --profile revenue
    ```
-   Troque `revenue` pelo valor de `databricks.perfil` se voce configurou outro
-   nome.
+   Troque `revenue` pelo nome do seu perfil, que aparece em `aff config-check`.
    Em `squads/<squad>/settings.yaml` o caminho aparece como
    `/Workspace/Users/{usuario}/aff`: o `{usuario}` e trocado pelo
    login de quem esta autenticado, entao a mesma linha serve para a squad
@@ -279,27 +278,27 @@ organizacao, Codex com aprovacao desligada). Nao e o fluxo da squad.
 
 A sua identidade mora em `config/usuarios.local.yaml`, que fica fora do git.
 Na primeira execucao, `scripts/preparar_ambiente.sh` cria esse arquivo a
-partir de `config/usuarios.example.yaml` e para. Substitua cada valor
-`PREENCHER_...` pelo identificador da sua propria conta e rode o script de
-novo:
+partir de `config/usuarios.example.yaml` e para. Preencha `github` e
+`git_email` e rode o script de novo. Os demais campos ele le das contas que ja
+estao autenticadas na sua maquina, pergunta se sao suas e grava:
 
-| Campo | O que informar |
-|---|---|
-| `usuarios.azure` | E-mail da conta com que voce entra no Azure (`az login`). |
-| `usuarios.databricks` | E-mail/nome de usuario da conta Databricks que o perfil SSO vai autenticar. |
-| `usuarios.github` | Seu login do GitHub, sem `@`. |
-| `usuarios.devops_email` | E-mail associado a sua conta no Azure DevOps. |
-| `usuarios.git_email` | Valor de `git config user.email`, usado nos seus commits. |
+| Campo | Quem preenche | O que e |
+|---|---|---|
+| `usuarios.github` | voce | Seu login do GitHub, sem `@`. |
+| `usuarios.git_email` | voce | Valor de `git config user.email`, usado nos seus commits. |
+| `usuarios.azure` | o script | Conta do `az login`. |
+| `usuarios.devops_nome` | o script | Seu nome como aparece nos cards. |
+| `usuarios.devops_email` | o script | E-mail da sua conta no Azure DevOps. Em parte das contas e a matricula, e nao nome.sobrenome. |
+| `usuarios.databricks` | o script | Conta autenticada no perfil do Databricks. |
+| `usuarios.databricks_perfil` | o script | Nome do seu perfil em `~/.databrickscfg`. Vazio, vale o padrao da squad. |
 
-Os campos que representam e-mail podem ter o mesmo valor se voce usa o mesmo
-endereco nesses servicos; `usuarios.github` continua sendo o login, nao o
-e-mail. Use identificadores, nao tokens, senhas ou chaves. O script recusa com
-uma mensagem indicando o campo enquanto houver valor vazio ou `PREENCHER_...`;
-essa validacao acontece antes de instalar dependencias ou iniciar logins.
+Use identificadores, nao tokens, senhas ou chaves. Conta diferente da que esta
+no arquivo so e aceita com a sua resposta no terminal. Rodado por um agente,
+sem terminal, o script para e diz o que fazer.
 
 `config/settings.yaml` e comum a todas as squads e e versionado: nao coloque
-dado pessoal nele. O nome do perfil SSO do Databricks, `databricks.perfil`, ja
-vem em `squads/<squad>/settings.yaml`; na Revenue e `revenue`.
+dado pessoal nele. `databricks.perfil`, em `squads/<squad>/settings.yaml`, e so
+o nome padrao para quem ainda nao tem perfil; na Revenue e `revenue`.
 
 **Clone anterior ao arquivo local**, com a identidade preenchida no
 `config/settings.yaml`: o `git pull` recusa sobrescrever o arquivo alterado.
@@ -312,14 +311,19 @@ Para que serve cada campo, alem de identificar voce:
 
 - `usuarios.azure` e mostrado antes do login e comparado com a conta
   autenticada;
-- `usuarios.devops_email` preenche `AZDO_USER_EMAIL` no `.env`, usado pelo
-  `--meus`;
+- `usuarios.devops_nome` e `usuarios.devops_email` sao comparados com a conta
+  do DevOps, e basta um dos dois bater. O `--meus` procura pelo id da conta, e
+  so recorre a eles se o id nao estiver em nenhum card;
 - `usuarios.git_email` configura o `user.email` local deste clone;
 - `usuarios.github` seleciona a conta na CLI `gh`, quando ela ja estiver
   autenticada, e e comparado com o dono do `GITHUB_TOKEN`;
 - `usuarios.databricks` e conferido por `databricks current-user me` depois
   do login SSO, que nao aceita e-mail como argumento: no navegador, entre com
   essa conta.
+
+Para ver os cards de outra pessoa, `aff sprint --de` aceita nome, parte do nome
+ou e-mail, sem diferenciar acento. Se o termo servir para mais de uma pessoa,
+ele lista todas e nao escolhe.
 
 `aff config-check` repete todas as conferencias.
 
@@ -328,12 +332,13 @@ de identidade, ele faz, nesta ordem:
 
 1. cria o `.venv` e instala `requirements.txt`;
 2. cria o `.env` a partir do `.env.example`, se ainda nao existir, e preenche
-   `AZDO_USER_EMAIL` e `AFF_SQUAD`;
+   `AFF_SQUAD`;
 3. instala o Azure CLI, ou atualiza se estiver abaixo do minimo;
-4. **exige o `az login`**, e para se nao houver sessao valida;
+4. **usa a sessao do `az` que ja existe**, ou faz o `az login`, e confirma a
+   conta do Azure e a do DevOps;
 5. instala ou atualiza a CLI do Databricks;
-6. **usa `databricks.perfil` do `squads/<squad>/settings.yaml`** para criar ou
-   autenticar o perfil SSO (ver
+6. **reaproveita um perfil SSO que ja aponte para o workspace da squad**, e so
+   cria outro se nenhum servir (ver
    [Criar o perfil do Databricks](#criar-o-perfil-do-databricks));
 7. termina com `aff config-check`, que deve mostrar `ok Azure DevOps` e
    `ok Databricks`.
@@ -361,7 +366,7 @@ Em cada terminal novo, antes de usar o `aff`: `source .venv/bin/activate`.
 | Opcao | Efeito |
 |---|---|
 | `--squad revenue` | escolhe a squad, pelo nome da pasta em `squads/`, e grava em `AFF_SQUAD` |
-| `--perfil revenue` | compatibilidade: valida que o nome coincide com `databricks.perfil`; configure o perfil no `settings.yaml` da squad |
+| `--perfil revenue` | escolhe o perfil do Databricks sem perguntar, e grava em `usuarios.databricks_perfil`. Se o nome nao existir, cria |
 | `--atualizar` | forca atualizar `az` e `databricks` mesmo acima do minimo |
 | `--device-code` | login por codigo, sem abrir navegador. Padrao no WSL |
 | `--sem-databricks` | pula a instalacao e o login do Databricks durante o setup. A conferencia final ainda exige CLI e perfil Databricks validos; use se eles ja estiverem prontos. |
@@ -378,7 +383,7 @@ a mao.
 | Azure CLI (`az`) | 2.60.0 | login no Azure, que autentica a leitura do Azure DevOps. **Obrigatorio** |
 | CLI do Databricks (`databricks`) | 1.0.0 | login SSO no workspace, que autentica a leitura de notebooks |
 | Sessao `az login` | valida | sem ela o `aff` nao le o board |
-| Perfil SSO do Databricks | valido, com nome em `databricks.perfil` no `settings.yaml` da squad | sem ele o snapshot sai sem inventario de notebook |
+| Perfil SSO do Databricks | valido, para o workspace da squad, com qualquer nome | sem ele o snapshot sai sem inventario de notebook |
 
 Nenhum dos dois logins usa segredo no `.env`. As CLIs guardam a sessao no
 proprio cache e renovam o token sozinhas; quando a sessao expira, a mensagem de
@@ -388,16 +393,21 @@ erro diz qual login refazer.
 
 O workspace nao permite gerar token pessoal, entao o `aff` acessa o
 Databricks por um **perfil SSO**: uma entrada com nome no arquivo
-`~/.databrickscfg`, autenticada com a sua conta corporativa. O nome e definido
-em `databricks.perfil`, no `settings.yaml` da squad. Os exemplos abaixo usam os
-valores da Revenue.
+`~/.databrickscfg`, autenticada com a sua conta corporativa. O nome e seu, e
+fica em `usuarios.databricks_perfil`. Os exemplos abaixo usam os valores da
+Revenue. Ver ADR-0023.
 
-**Pelo script (recomendado).** Confira `databricks.perfil` em
-`squads/<squad>/settings.yaml` e rode
-`scripts/preparar_ambiente.sh`. O script abre o login para esse perfil e
-confere que `usuarios.databricks` corresponde a conta autenticada. O código do
-repo sempre consulta o perfil configurado e passa `--profile` explicitamente
-para a CLI.
+**Pelo script (recomendado).** Rode `scripts/preparar_ambiente.sh`. Ele lista os
+perfis SSO que voce ja tem para o workspace da squad, com a sessao e a conta de
+cada um, e pergunta qual usar:
+
+- sessao valida: usa o perfil como esta, sem novo login;
+- sessao expirada: refaz o login no mesmo perfil;
+- nenhum perfil serve: cria um com o nome padrao da squad. Se o nome ja for de
+  um perfil de outro tipo ou de outro workspace, usa `<nome>-sso` e nao mexe no
+  seu.
+
+A escolha fica gravada, e o script nao pergunta de novo.
 
 **A mao.** Um comando cria o perfil, se ele nao existe, ou refaz o login, se
 ele ja existe:
@@ -420,10 +430,10 @@ databricks auth login \
    O token nao vai para esse arquivo. Fica no cache da CLI, que o renova.
 3. Confira: `databricks auth profiles` deve listar `revenue` com
    `Valid: YES`.
-4. Aponte o repo para ele em `squads/<squad>/settings.yaml`:
+4. Aponte o repo para ele em `config/usuarios.local.yaml`:
    ```yaml
-   databricks:
-     perfil: revenue
+   usuarios:
+     databricks_perfil: "revenue"
    ```
 5. Confira no repo: `aff config-check` deve mostrar `ok Databricks`.
 
@@ -431,20 +441,21 @@ databricks auth login \
 `databricks auth login --host <DATABRICKS_HOST> --profile revenue`, ou o script
 de novo.
 
-**Trocar ou apagar.** Para usar outro perfil, mude somente `databricks.perfil`
-no `squads/<squad>/settings.yaml` e rode o setup. `--perfil` e aceito apenas
-como validação de compatibilidade e precisa coincidir com esse valor. Para
+**Trocar ou apagar.** Para usar outro perfil, rode
+`scripts/preparar_ambiente.sh --perfil <nome>`. Nao mude `databricks.perfil` no
+`settings.yaml` da squad, que e versionado e vale para todos. Para
 apagar uma entrada antiga, remova o bloco `[nome]` do `~/.databrickscfg`.
 
 A extensao do Databricks no VS Code usa o mesmo `~/.databrickscfg`, mas nem
 todo perfil dela serve para o `aff`: so o de login SSO, com
 `auth_type = databricks-cli`. Perfil `azure-cli` ou de PAT aparece como valido
 em `databricks auth profiles`, mas nao atende a autenticacao SSO usada pelo
-repo. Configure em `databricks.perfil` o nome de um perfil SSO.
+repo. O script deixa esses perfis como estao.
 
 O terminal integrado pode exportar `DATABRICKS_CONFIG_PROFILE`. O código do
-repo continua usando o valor de `databricks.perfil` e passa `--profile`
-explicitamente. Para comandos `databricks` digitados manualmente sem
+repo continua usando o seu perfil e passa `--profile` explicitamente. Ja
+`DATABRICKS_HOST` e `DATABRICKS_TOKEN` passam na frente, e o `aff config-check`
+avisa quando estao definidos e mudam o destino. Para comandos `databricks` digitados manualmente sem
 `--profile`, essa variável ainda pode selecionar outro perfil.
 
 ### Passo a passo manual
@@ -532,9 +543,12 @@ alguma. Rodar o script de novo corrige a maior parte sozinho.
 | `config/usuarios.local.yaml nao existe` | rode `scripts/preparar_ambiente.sh`, que cria o arquivo a partir do modelo |
 | `preencha usuarios.X em config/usuarios.local.yaml` | troque o `PREENCHER_...` daquele campo pelo seu dado |
 | `aff: command not found` | `source .venv/bin/activate`; se nao existir `.venv`, rodar o script |
-| `O az nao devolveu token` | sessao expirou: rode `scripts/preparar_ambiente.sh` para autenticar com `usuarios.azure` |
-| `O perfil X nao existe` | confira `databricks.perfil` em `squads/<squad>/settings.yaml` e compare com `databricks auth profiles`; rode o script para autenticar |
-| `O perfil X usa auth_type=azure-cli` | perfil que nao e SSO. Configure em `databricks.perfil` o nome de um perfil SSO e rode o setup |
+| `Sem sessao valida no Azure` | sessao expirou: rode `scripts/preparar_ambiente.sh`, que refaz o `az login` |
+| `O az nao conseguiu gravar na pasta dele` | nao e falta de login. Num agente com sandbox, libere a escrita em `~/.azure` ou rode fora do sandbox |
+| `autenticado como X, mas ... espera Y` | se a conta X e sua, rode o script num terminal e confirme; se nao e, troque o login |
+| `casa com mais de uma pessoa` | repita o `--de` com o e-mail de uma das pessoas listadas |
+| `O perfil X nao existe` | a mensagem lista os que servem: `scripts/preparar_ambiente.sh --perfil <nome>` |
+| `O perfil X usa auth_type=azure-cli` | perfil que nao e SSO. Rode o script, que usa outro perfil seu ou cria um |
 | `A CLI do Databricks nao devolveu token` | perfil SSO com sessao expirada: o comando de login sai na mensagem |
 | `CLI legada do Databricks` | pacote `databricks-cli` do pip, 0.x. O script remove do `.venv`; fora dele, `pip uninstall databricks-cli`. Depois `hash -r` |
 | `bash: .../databricks: No such file or directory` | o shell lembrava de uma CLI removida: `hash -r` ou terminal novo |

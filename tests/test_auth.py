@@ -44,6 +44,47 @@ def test_sessao_expirada_manda_rodar_az_login(monkeypatch):
         auth.token_entra()
 
 
+def _az_falha(monkeypatch, stderr):
+    class Proc:
+        returncode = 1
+        stdout = ""
+    Proc.stderr = stderr
+    monkeypatch.setattr(auth.shutil, "which", lambda _: "/usr/bin/az")
+    monkeypatch.setattr(auth.subprocess, "run", lambda *a, **k: Proc())
+
+
+def test_az_sem_escrita_na_pasta_nao_vira_falta_de_login(monkeypatch):
+    """Sandbox de agente bloqueia ~/.azure, e o `az` quebra com a sessao valida."""
+    _az_falha(monkeypatch, "Traceback (most recent call last):\n"
+              "OSError: [Errno 30] Read-only file system: '/home/x/.azure/commands/a.log'\n"
+              "To check existing issues, please visit: https://github.com/Azure/azure-cli/issues\n")
+    with pytest.raises(auth.SemCredencial) as exc:
+        auth.conta_azure()
+    assert not isinstance(exc.value, auth.SemLoginAzure)
+    assert "Read-only file system" in str(exc.value) and "sandbox" in str(exc.value)
+    assert "desconhecido" not in str(exc.value)
+
+
+def test_az_sem_sessao_e_o_unico_caso_de_login(monkeypatch):
+    _az_falha(monkeypatch, "ERROR: Please run 'az login' to setup account.")
+    with pytest.raises(auth.SemLoginAzure):
+        auth.conta_azure()
+
+
+def test_az_com_outra_falha_mostra_a_causa(monkeypatch):
+    _az_falha(monkeypatch, "ERROR: Failed to resolve 'login.microsoftonline.com'")
+    with pytest.raises(auth.SemCredencial, match="Failed to resolve") as exc:
+        auth.conta_azure()
+    assert not isinstance(exc.value, auth.SemLoginAzure)
+
+
+def test_conta_diferente_diz_as_duas_contas(monkeypatch):
+    monkeypatch.setattr(auth, "usuario", lambda _: "certa@x.com")
+    monkeypatch.setattr(auth, "conta_azure", lambda *_: "outra@x.com")
+    with pytest.raises(auth.SemCredencial, match="outra@x.com.*certa@x.com"):
+        auth.token_entra()
+
+
 def test_resposta_sem_token_nao_passa_silenciosa(monkeypatch):
     class Proc:
         returncode = 0
@@ -165,7 +206,7 @@ def test_perfil_azure_cli_nao_e_tratado_como_sessao_expirada(tmp_path, monkeypat
         auth.checar_perfil("azcli")
     texto = str(exc.value)
     assert "auth_type=azure-cli" in texto and "expir" not in texto
-    assert "Altere databricks.perfil" in texto and "preparar_ambiente.sh" in texto
+    assert "preparar_ambiente.sh" in texto
 
 
 def test_perfil_pat_nao_vaza_token_na_mensagem(tmp_path, monkeypatch):

@@ -23,8 +23,10 @@ from rich.table import Table
 
 from . import collect as collect_mod
 from . import diagnostico as diag
+from . import identidade
 from . import sprint_review as review_mod
-from .config import caminho_squad, env, path, settings, squad_ativa, squads
+from .config import (caminho_squad, env, path, settings, squad_ativa, squads,
+                     usuario)
 from .connectors import (DatabricksClient, DevOpsClient, filtrar_por_pessoa,
                          responsavel)
 from .gate import Executor, Proposal, ProposalKind, ProposalStore
@@ -45,27 +47,43 @@ GRUPOS = [("Entregue", "concluidos"),
           ("Outros", "outros")]
 
 
-def _resolver_pessoa(devops: DevOpsClient, de: str | None, meus: bool) -> str | None:
-    """Quem filtrar, em ordem de precedencia.
+def _cards(board: dict) -> list[dict]:
+    return [wi for _, chave in GRUPOS for wi in board.get(chave, [])]
 
-    `--de` manda, porque e explicito na chamada. Depois `AZDO_USER_EMAIL`, que
-    existe para quem o `me()` nao consegue resolver. Por ultimo o proprio PAT,
-    que e o caminho normal e nao exige configuracao nenhuma.
+
+def _uma_pessoa(achadas: list[dict], termo: str) -> dict | None:
+    """A pessoa achada, ou None. Com mais de uma, para e lista: nao escolhe."""
+    if len(achadas) > 1:
+        raise typer.BadParameter(
+            f"'{termo}' casa com mais de uma pessoa: "
+            + "; ".join(identidade.exibir(p) for p in achadas)
+            + ". Repita com --de e o email de uma delas.")
+    return achadas[0] if achadas else None
+
+
+def _resolver_de(items: list[dict], termo: str) -> dict:
+    """Quem e `termo` entre os responsaveis: nome, parte do nome ou email."""
+    achada = _uma_pessoa(identidade.procurar(identidade.responsaveis(items), termo), termo)
+    return achada or {"nome": "", "email": termo}
+
+
+def _resolver_eu(devops: DevOpsClient, items: list[dict]) -> dict:
+    """Voce entre os responsaveis, pelo id da conta autenticada.
+
+    O email e o nome configurados so entram quando o id nao aparece em card
+    nenhum, o que acontece com quem tem duas contas no DevOps.
     """
-    if de:
-        return de
-    if not meus:
-        return None
-    configurado = env("AZDO_USER_EMAIL", required=False)
-    if configurado:
-        return configurado
     eu = devops.me()
-    pessoa = eu.get("email") or eu.get("nome")
-    if not pessoa:
+    email = usuario("devops_email") or env("AZDO_USER_EMAIL", required=False)
+    nome = usuario("devops_nome")
+    if not (eu.get("id") or eu.get("email") or eu.get("nome") or email or nome):
         raise typer.BadParameter(
             "Nao consegui identificar voce pela credencial. Preencha "
-            "AZDO_USER_EMAIL no .env ou use --de \"Seu Nome\".")
-    return pessoa
+            "usuarios.devops_nome em config/usuarios.local.yaml ou use --de \"Seu Nome\".")
+    achada = _uma_pessoa(
+        identidade.procurar_eu(identidade.responsaveis(items), eu, email, nome),
+        nome or eu.get("nome") or email)
+    return achada or {"nome": eu.get("nome", ""), "email": eu.get("email") or email}
 
 
 @app.command()
@@ -76,12 +94,17 @@ def sprint(iteration: str = typer.Option(None, help="Id da iteracao. Vazio = cor
                                   help="Cards de outra pessoa: nome ou email.")):
     """Mostra o board da sprint, nos mesmos grupos da sprint review."""
     devops = DevOpsClient()
-    pessoa = _resolver_pessoa(devops, de, meus)
     board = devops.sprint_board(iteration)
+    quem = None
+    if de:
+        quem = _resolver_de(_cards(board), de)
+    elif meus:
+        quem = _resolver_eu(devops, _cards(board))
+    pessoa = quem["email"] if quem else None
 
     cabecalho = f"[bold]{board['iteration'].get('name')}[/] - {board['total']} itens"
     if pessoa:
-        cabecalho += f"   filtro: {pessoa}"
+        cabecalho += f"   filtro: {identidade.exibir(quem)}"
     console.print(Panel(cabecalho))
 
     vazio = True
@@ -109,8 +132,11 @@ def sprint(iteration: str = typer.Option(None, help="Id da iteracao. Vazio = cor
         console.print(t)
 
     if vazio and pessoa:
-        console.print(f"Nenhum card de '{pessoa}' nesta sprint. "
-                      "Confira o nome com: aff quem-sou-eu")
+        nomes = [p["nome"] for p in identidade.responsaveis(_cards(board))]
+        console.print(f"Nenhum card de {identidade.exibir(quem)} nesta sprint.",
+                      markup=False)
+        console.print(f"Com card na sprint: {', '.join(nomes) or 'ninguem'}. "
+                      "Tente --de com um desses nomes.", markup=False)
 
 
 @app.command()
@@ -137,7 +163,9 @@ def quem_sou_eu():
                         f"email: {eu.get('email') or '[dim]nao informado[/]'}\n"
                         f"auth: {c.metodo_auth}",
                         title="Sua identidade no DevOps"))
-    console.print("E este email que `--meus` usa para filtrar os cards.")
+    console.print("`--meus` procura seus cards pelo id desta conta"
+                  + (f" ({eu['id']})." if eu.get("id") else
+                     ", que o DevOps nao informou: valem o email e o nome."))
 
 
 @app.command()
@@ -275,7 +303,8 @@ def sprint_review(
     """
     snap = collect_mod.carregar(snapshot)
     if squad:
-        lista = [p.strip() for p in (pessoas or "").split(",") if p.strip()]
+        lista = [_resolver_de(_cards(snap["board"]), p.strip())["email"]
+                 for p in (pessoas or "").split(",") if p.strip()]
         texto = review_mod.rascunho_squad(snap, lista)
         destino = saida or review_mod.salvar_squad(texto, snap)
         if saida:
@@ -283,15 +312,17 @@ def sprint_review(
         console.print(f"[green]Rascunho da squad salvo:[/] {destino}")
         console.print(f"  sprint: {snap.get('sprint')}   snapshot: {snap.get('_arquivo')}")
         return
-    pessoa = de or _resolver_pessoa(DevOpsClient(), None, meus=True)
+    cards = _cards(snap["board"])
+    quem = _resolver_de(cards, de) if de else _resolver_eu(DevOpsClient(), cards)
+    pessoa = quem["email"]
 
     texto = review_mod.rascunho(snap, pessoa)
-    destino = saida or review_mod.salvar(texto, snap, pessoa)
+    destino = saida or review_mod.salvar(texto, snap, de or pessoa)
     if saida:
         open(saida, "w", encoding="utf-8").write(texto)
 
     console.print(f"[green]Rascunho salvo:[/] {destino}")
-    console.print(f"  sprint: {snap.get('sprint')}   autor: {pessoa}")
+    console.print(f"  sprint: {snap.get('sprint')}   autor: {identidade.exibir(quem)}")
     console.print(f"  snapshot: {snap.get('_arquivo')}")
     console.print("As secoes 1, 5, 6 e 7 estao em branco: elas nao saem do board.")
     console.print("Depois de escrever, revise com: /revisor-negocio ou /revisor-tecnico")
@@ -632,16 +663,14 @@ def config_check():
         devops = DevOpsClient()
         devops.current_iteration()
         achados.append(diag.Achado(diag.OK, "Azure DevOps", devops.metodo_auth))
-        identidade_devops = devops.me().get("email", "")
-        achados.append(diag.comparar_identidade(
-            "Identidade DevOps", cfg.get("usuarios", {}).get("devops_email", ""),
-            identidade_devops))
+        achados.append(diag.checar_identidade_devops(cfg, devops.me()))
     except Exception as exc:
         achados.append(diag.Achado(diag.FALHA, "Azure DevOps", str(exc)))
 
     nome, origem, no_terminal, host = diag.contexto_perfil()
     achados += diag.checar_clis()
     achados += diag.checar_host(host)
+    achados += diag.checar_variaveis(cfg["databricks"].get("host") or "")
     achados += diag.checar_perfil(nome, origem, no_terminal,
                                   diag.auth.ler_perfis(), host)
     # Sem perfil utilizavel, a chamada ao workspace so repetiria a falha.

@@ -109,3 +109,10 @@ decisoes:
     projeto: docsquad
     data: 2026-12-07
     arquivo: ADR-0022-aff-ferramenta-comum-e-squads.md
+
+  - id: ADR-0023
+    titulo: "Conta e perfil de cada pessoa saem do que ja esta autenticado"
+    status: proposta
+    projeto: docsquad
+    data: 2026-12-08
+    arquivo: ADR-0023-conta-e-perfil-de-cada-pessoa.md

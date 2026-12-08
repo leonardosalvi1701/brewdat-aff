@@ -78,3 +78,36 @@ def test_descricao_de_card_novo_e_markdown(client, monkeypatch):
                "value": "Markdown"}
     assert formato in enviados[0]
     assert formato not in enviados[1]
+
+
+def test_identidade_vem_da_conta_do_card(client, monkeypatch):
+    """`connectionData` so responde em preview; sem isso vinha o email de contato."""
+    def get(url, **params):
+        assert url.endswith("/_apis/connectionData") and "preview" in params["api-version"]
+        return {"authenticatedUser": {
+            "id": "id-1", "providerDisplayName": "Ana Souza",
+            "properties": {"Account": {"$value": "MAT123@x.com"}}}}
+    monkeypatch.setattr(client, "_get", get)
+    assert client.me() == {"id": "id-1", "nome": "Ana Souza", "email": "MAT123@x.com"}
+
+
+@pytest.mark.parametrize("config, passa", [
+    ({"devops_email": "mat123@x.com"}, True),
+    ({"devops_email": "ana.souza@x.com", "devops_nome": "ana souza"}, True),
+    ({"devops_email": "ana.souza@x.com"}, False),
+    ({"devops_nome": "Ana"}, False),
+    ({}, True),
+])
+def test_conta_de_outra_pessoa_continua_barrada(monkeypatch, config, passa):
+    from docsquad.connectors import devops as mod
+    monkeypatch.setattr(mod, "usuario", lambda campo: config.get(campo, ""))
+    monkeypatch.setattr(DevOpsClient, "_ler_me", lambda _: {
+        "id": "id-1", "nome": "Ana Souza", "email": "MAT123@x.com"})
+
+    def criar():
+        return DevOpsClient(org_url=ORG, project=PROJETO, team=TIME, pat="fake")
+    if passa:
+        criar()
+    else:
+        with pytest.raises(RuntimeError, match="MAT123@x.com"):
+            criar()

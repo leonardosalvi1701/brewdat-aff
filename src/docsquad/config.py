@@ -19,7 +19,9 @@ testes nao dependem da maquina de quem roda.
 """
 from __future__ import annotations
 
+import json
 import os
+import re
 from functools import lru_cache
 from pathlib import Path
 
@@ -135,6 +137,35 @@ def settings() -> dict:
     return {**base, "usuarios": {**(base.get("usuarios") or {}), **locais}}
 
 
+def preenchido(valor: str | None) -> bool:
+    """Se o campo tem valor de verdade, e nao o marcador do modelo."""
+    valor = (valor or "").strip()
+    return bool(valor) and not valor.startswith(("PREENCHER", "<"))
+
+
+def usuario(campo: str) -> str:
+    """Campo de `usuarios`, ou vazio quando ainda nao foi preenchido."""
+    valor = (settings().get("usuarios") or {}).get(campo) or ""
+    return valor.strip() if preenchido(valor) else ""
+
+
+def salvar_usuario(campo: str, valor: str, arquivo: Path | None = None) -> None:
+    """Grava um campo no arquivo local de identidade, sem mexer nos demais."""
+    arquivo = arquivo or Path(_caminho_usuarios() or ROOT / USUARIOS_LOCAL)
+    texto = arquivo.read_text(encoding="utf-8")
+    # Aspas de JSON sao aspas duplas validas em YAML.
+    linha = f"  {campo}: {json.dumps(valor, ensure_ascii=False)}"
+    texto, trocas = re.subn(rf"^[ \t]+{campo}:.*$", lambda _: linha, texto,
+                            count=1, flags=re.M)
+    if not trocas:
+        texto, trocas = re.subn(r"^usuarios:.*$", lambda m: f"{m.group(0)}\n{linha}",
+                                texto, count=1, flags=re.M)
+    if not trocas:
+        raise RuntimeError(f"{arquivo} nao tem a secao usuarios. Compare com {USUARIOS_EXEMPLO}.")
+    arquivo.write_text(texto, encoding="utf-8")
+    _load_yaml.cache_clear()
+
+
 def glossario() -> dict:
     return _load_yaml(
         os.getenv("DOCSQUAD_GLOSSARIO") or str(caminho_squad("glossario.yaml"))
@@ -151,7 +182,14 @@ def env(key: str, required: bool = True) -> str:
 
 
 def perfil_databricks() -> tuple[str, str]:
-    """Perfil SSO definido no settings, unica fonte usada pelo codigo."""
+    """Perfil SSO e de onde veio: o da pessoa primeiro, o padrao da squad depois.
+
+    Quem ja tem perfil no workspace usa o que tem. O nome e da maquina de cada
+    um, e por isso nao precisa ser o do arquivo versionado. Ver ADR-0023.
+    """
+    pessoal = usuario("databricks_perfil")
+    if pessoal:
+        return pessoal, USUARIOS_LOCAL
     nome = (settings().get("databricks", {}).get("perfil") or "").strip()
     return nome, arquivo_da_squad() if nome else ""
 

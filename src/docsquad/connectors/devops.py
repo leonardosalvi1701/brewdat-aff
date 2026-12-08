@@ -8,7 +8,8 @@ from urllib.parse import quote
 import requests
 
 from ..auth import cabecalho
-from ..config import arquivo_da_squad, env, settings
+from ..config import arquivo_da_squad, env, settings, usuario
+from ..identidade import confere, exibir
 
 API = "7.1"
 
@@ -31,7 +32,9 @@ def _conexao(var: str, cfg: dict, chave: str) -> str:
 
 class DevOpsClient:
     def __init__(self, org_url: str | None = None, project: str | None = None,
-                 team: str | None = None, pat: str | None = None):
+                 team: str | None = None, pat: str | None = None,
+                 conferir: bool = True):
+        """`conferir=False` e so do setup, que le a identidade para confirma-la."""
         cfg = settings()["devops"]
         self.org_url = (org_url or _conexao("AZDO_ORG_URL", cfg, "org_url")).rstrip("/")
         self.project = project or _conexao("AZDO_PROJECT", cfg, "project")
@@ -53,14 +56,16 @@ class DevOpsClient:
         header, self.metodo_auth = cabecalho(pat)
         self.s = requests.Session()
         self.s.headers.update(header)
-        esperado = settings().get("usuarios", {}).get("devops_email", "").strip()
-        if esperado:
-            atual = self.me().get("email", "").strip()
-            if atual.casefold() != esperado.casefold():
+        email, nome = usuario("devops_email"), usuario("devops_nome")
+        if conferir and (email or nome):
+            conta = self.me()
+            if not confere(conta, email, nome):
                 raise RuntimeError(
-                    f"Azure DevOps autenticado como '{atual or 'desconhecido'}', "
-                    f"mas config/usuarios.local.yaml espera '{esperado}'. Confira "
-                    "AZDO_PAT ou a sessao de az login.")
+                    f"Azure DevOps autenticado como {exibir(conta)}, mas "
+                    "config/usuarios.local.yaml espera "
+                    f"{exibir({'nome': nome, 'email': email})}. Se a conta e sua, "
+                    "rode scripts/preparar_ambiente.sh para confirmar. Se nao e, "
+                    "confira AZDO_PAT ou a sessao de az login.")
 
     # ---------- helpers ----------
 
@@ -213,25 +218,33 @@ class DevOpsClient:
         dela: perguntar o nome ao usuario abriria espaco para alguem listar os
         cards de outro por engano de digitacao.
 
-        Tenta `connectionData`, que responde no mesmo host da org. Se a org
-        estiver num tenant que nao expoe esse endpoint, cai para o perfil em
-        `vssps`, que e o caminho documentado.
+        Tenta `connectionData`, que so existe em versao preview e devolve o
+        mesmo id e email que aparecem no responsavel do card. Sem ele, cai para
+        o perfil em `vssps`, que traz o email de contato: ele pode ser outro, e
+        o id de la nao e o do card, entao nao volta.
         """
+        if hasattr(self, "_me"):
+            return self._me
+        self._me = self._ler_me()
+        return self._me
+
+    def _ler_me(self) -> dict:
         try:
-            user = self._get(f"{self.org_url}/_apis/connectionData").get(
+            user = self._get(f"{self.org_url}/_apis/connectionData",
+                             **{"api-version": "7.1-preview"}).get(
                 "authenticatedUser", {})
             email = (user.get("properties", {})
                      .get("Account", {}).get("$value", ""))
             nome = user.get("providerDisplayName") or user.get("customDisplayName")
             if nome or email:
-                return {"nome": nome or "", "email": email or ""}
+                return {"id": user.get("id", ""), "nome": nome or "", "email": email or ""}
         except requests.HTTPError:
             pass
 
         org = self.org_url.rstrip("/").rsplit("/", 1)[-1]
         perfil = self._get(
             f"https://vssps.dev.azure.com/{org}/_apis/profile/profiles/me")
-        return {"nome": perfil.get("displayName", ""),
+        return {"id": "", "nome": perfil.get("displayName", ""),
                 "email": perfil.get("emailAddress", "")}
 
     def comments(self, work_item_id: int) -> list[dict]:

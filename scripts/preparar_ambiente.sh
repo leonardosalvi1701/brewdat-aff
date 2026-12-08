@@ -3,18 +3,21 @@
 #
 # O que faz, nesta ordem:
 #   0. cria config/usuarios.local.yaml a partir do modelo, se nao existir, e
-#      para ate os cinco identificadores pessoais estarem preenchidos;
+#      para ate github e git_email estarem preenchidos. Os demais campos saem
+#      das contas ja autenticadas, com a confirmacao da pessoa;
 #   1. exige Python 3.12.x e instala requirements.txt num .venv;
 #   2. instala o Azure CLI, ou atualiza se estiver abaixo da versao minima;
-#   3. exige `az login`. Sem sessao valida no Azure, o script para aqui;
+#   3. usa a sessao do `az` que ja existe, ou faz `az login`, e confirma a
+#      conta do Azure e a do DevOps. Sem sessao valida, o script para aqui;
 #   4. instala ou atualiza a CLI do Databricks;
-#   5. exige o perfil SSO definido em databricks.perfil no settings da squad,
-#      faz o login nele se preciso e cria a pasta aff no workspace;
+#   5. reaproveita um perfil SSO que ja aponte para o workspace da squad, e so
+#      cria outro se nenhum servir; faz o login nele se preciso e cria a pasta
+#      aff no workspace;
 #   6. roda `aff config-check`, que sai com erro se algum item falhar.
 #
 # Tambem corrige o que travou gente da squad em 08/10/2026: remove a CLI
 # legada do Databricks (pacote `databricks-cli` do pip) do .venv, tira o fim
-# de linha do Windows do .env, valida o perfil SSO definido no settings e
+# de linha do Windows do .env, valida o perfil SSO escolhido e
 # avisa quando o repo esta atras do GitHub.
 #
 # Uso:
@@ -22,7 +25,7 @@
 #   scripts/preparar_ambiente.sh --squad revenue  # escolhe a squad e grava no .env
 #   scripts/preparar_ambiente.sh --atualizar      # forca atualizar as CLIs
 #   scripts/preparar_ambiente.sh --device-code    # login por codigo, sem navegador
-#   scripts/preparar_ambiente.sh --perfil revenue # valida o perfil do settings
+#   scripts/preparar_ambiente.sh --perfil revenue # escolhe o perfil do Databricks
 #   scripts/preparar_ambiente.sh --sem-databricks # pula os passos 4 e 5
 #
 # No WSL, rodar dentro do Linux, e nao no PowerShell: o `aff` so enxerga as
@@ -66,7 +69,7 @@ while [[ $# -gt 0 ]]; do
     --sem-databricks) SEM_DATABRICKS=1 ;;
     --squad) SQUAD="${2:?--squad precisa de um nome}"; shift ;;
     --perfil) PERFIL="${2:?--perfil precisa de um nome}"; shift ;;
-    -h|--help) sed -n '2,27p' "$0"; exit 0 ;;
+    -h|--help) sed -n '2,29p' "$0"; exit 0 ;;
     *) echo "Opcao desconhecida: $1" >&2; exit 2 ;;
   esac
   shift
@@ -130,27 +133,20 @@ if [[ ! -f "$USUARIOS_FILE" ]]; then
     aviso "descarte seus dados do settings.yaml, que e versionado: git checkout config/settings.yaml"
   else
     cp "$USUARIOS_EXEMPLO" "$USUARIOS_FILE"
-    falha "Criei config/usuarios.local.yaml a partir do modelo. Preencha os cinco PREENCHER_... com os seus dados e rode o script de novo."
+    falha "Criei config/usuarios.local.yaml a partir do modelo. Preencha github e git_email e rode o script de novo. Os demais campos o script preenche a partir das suas contas, e voce confirma."
   fi
 fi
-for campo in "${CAMPOS_USUARIO[@]}"; do
+# So o que nao da para descobrir pelo login. As contas do Azure, do DevOps e do
+# Databricks sao lidas da sessao e confirmadas nos passos 3 e 5.
+for campo in github git_email; do
   preenchido "$(ler_usuario "$campo")" \
     || falha "Preencha usuarios.$campo em config/usuarios.local.yaml antes de preparar o ambiente."
 done
-PERFIL_CONFIG="$(ler_config "$SQUAD_FILE" databricks perfil)"
-case "$PERFIL_CONFIG" in
-  ""|PREENCHER*|\<*\>)
-    falha "Defina databricks.perfil em $SQUAD_REL antes de preparar o ambiente."
-    ;;
-esac
-if [[ -n "$PERFIL" && "$PERFIL" != "$PERFIL_CONFIG" ]]; then
-  falha "--perfil '$PERFIL' diverge de databricks.perfil='$PERFIL_CONFIG' em $SQUAD_REL. Altere a configuracao e rode o setup novamente."
-fi
-PERFIL="$PERFIL_CONFIG"
+preenchido "$(ler_config "$SQUAD_FILE" databricks perfil)" \
+  || falha "Defina databricks.perfil em $SQUAD_REL antes de preparar o ambiente."
 USUARIO_AZURE="$(ler_usuario azure)"
-USUARIO_DATABRICKS="$(ler_usuario databricks)"
+preenchido "$USUARIO_AZURE" || USUARIO_AZURE="a sua conta corporativa"
 USUARIO_GITHUB="$(ler_usuario github)"
-EMAIL_DEVOPS="$(ler_usuario devops_email)"
 EMAIL_GIT="$(ler_usuario git_email)"
 ok "identificadores pessoais preenchidos"
 
@@ -241,7 +237,6 @@ if [[ ! -f "$ENV_FILE" ]]; then
   cp "$RAIZ/.env.example" "$ENV_FILE"
   ok ".env criado a partir do .env.example"
 fi
-env_set AZDO_USER_EMAIL "$EMAIL_DEVOPS"
 env_set AFF_SQUAD "$SQUAD"
 # .env editado no Windows deixa \r no fim de cada valor, e o perfil
 # "revenue\r" nao existe.
@@ -306,7 +301,11 @@ ok "az $AZ_VER"
 
 # ---------- 3. az login (obrigatorio) ----------
 passo "Login no Azure (obrigatorio)"
-if ! az account show --only-show-errors >/dev/null 2>&1; then
+# Codigo 3 e falta de login. Qualquer outra falha do `az` para aqui com a causa:
+# pedir login de novo nao resolve pasta sem permissao nem conta errada.
+CODIGO=0
+AZURE_ATUAL="$("$PY" -m docsquad.preparo azure)" || CODIGO=$?
+if [[ $CODIGO -eq 3 ]]; then
   aviso "na tela do Azure, autentique como $USUARIO_AZURE"
   if [[ $DEVICE_CODE -eq 1 ]]; then
     aviso "abra https://microsoft.com/devicelogin e digite o codigo abaixo"
@@ -314,14 +313,17 @@ if ! az account show --only-show-errors >/dev/null 2>&1; then
   else
     az login --only-show-errors >/dev/null
   fi
+  CODIGO=0
+  AZURE_ATUAL="$("$PY" -m docsquad.preparo azure)" || CODIGO=$?
 fi
-az account show --only-show-errors >/dev/null 2>&1 \
-  || falha "Sem sessao no Azure. Rode scripts/preparar_ambiente.sh para autenticar com usuarios.azure (no WSL, use --device-code)."
-AZURE_ATUAL="$(az account show --query user.name -o tsv)"
-if [[ "${AZURE_ATUAL,,}" != "${USUARIO_AZURE,,}" ]]; then
-  falha "Azure autenticou como '$AZURE_ATUAL', mas config/usuarios.local.yaml espera '$USUARIO_AZURE'. Rode az logout --username '$AZURE_ATUAL' e depois scripts/preparar_ambiente.sh; na tela de login, escolha '$USUARIO_AZURE'."
-fi
-ok "logado como $AZURE_ATUAL, conforme config/usuarios.local.yaml"
+[[ $CODIGO -ne 3 ]] || falha "Sem sessao no Azure depois do login. Rode o script de novo (no WSL, use --device-code)."
+[[ $CODIGO -eq 0 ]] || falha "Nao consegui confirmar a conta do Azure. A causa esta na mensagem acima."
+ok "Azure: $AZURE_ATUAL"
+
+EMAIL_DEVOPS="$("$PY" -m docsquad.preparo devops)" \
+  || falha "Nao consegui confirmar a conta do Azure DevOps. A causa esta na mensagem acima."
+env_set AZDO_USER_EMAIL "$EMAIL_DEVOPS"
+ok "Azure DevOps: $EMAIL_DEVOPS"
 
 # A CLI do GitHub aceita selecionar um usuario ja autenticado, mas nao
 # preseleciona uma conta durante o OAuth. Se houver sessao, ativa a conta
@@ -396,32 +398,22 @@ if [[ $SEM_DATABRICKS -eq 0 ]]; then
 
   # ---------- 5. perfil SSO (obrigatorio) ----------
   passo "Perfil SSO do Databricks (obrigatorio)"
-  HOST="$(env_get DATABRICKS_HOST)"
-  [[ -n "$HOST" ]] || HOST="$(ler_config "$SQUAD_FILE" databricks host)"
+  # O mesmo host que o aff vai usar, inclusive quando o terminal exporta
+  # DATABRICKS_HOST. Ler so o .env aqui deixava o setup e o aff em workspaces
+  # diferentes.
+  HOST="$("$PY" -m docsquad.preparo host)"
   case "$HOST" in
     https://*) ;;
     *) falha "Defina databricks.host em $SQUAD_REL, no formato https://<workspace>.azuredatabricks.net." ;;
   esac
-  ok "perfil selecionado em $SQUAD_REL: $PERFIL"
+  HOST_SQUAD="$(ler_config "$SQUAD_FILE" databricks host)"
+  [[ "${HOST%/}" == "${HOST_SQUAD%/}" ]] \
+    || aviso "DATABRICKS_HOST aponta para $HOST, e o workspace da squad e $HOST_SQUAD. Se nao foi de proposito, rode unset DATABRICKS_HOST e confira o .env."
 
-  # Tipo e host do perfil, lidos pelo mesmo codigo que o aff usa. Perfil de
-  # outro tipo (azure-cli, PAT) aparece como valido na CLI e nao da token ao
-  # aff; nao se mexe nele, cria-se outro, SSO, ao lado.
-  perfil_info() {
-    "$PY" - "$1" <<'EOF'
-import sys
-from docsquad.auth import ler_perfis
-p = (ler_perfis() or {}).get(sys.argv[1])
-print(f"{p['tipo']} {p['host']}" if p else "ausente -")
-EOF
-  }
-  read -r TIPO HOST_PERFIL < <(perfil_info "$PERFIL")
-  if [[ "$TIPO" != "ausente" && "$TIPO" != "databricks-cli" && "$TIPO" != "desconhecido" ]]; then
-    falha "O perfil configurado '$PERFIL' usa auth_type=$TIPO, e o aff precisa de login SSO. Escolha outro nome em databricks.perfil em $SQUAD_REL."
-  fi
-  if [[ "$TIPO" != "ausente" && "${HOST_PERFIL%/}" != "${HOST%/}" ]]; then
-    falha "O perfil '$PERFIL' aponta para $HOST_PERFIL, e o workspace da squad e $HOST. Defina outro nome em databricks.perfil em $SQUAD_REL."
-  fi
+  # Perfil de outro tipo (azure-cli, PAT) ou de outro workspace fica intacto.
+  PERFIL="$("$PY" -m docsquad.preparo perfil "$DBX" "$PERFIL")" \
+    || falha "Nenhum perfil do Databricks escolhido. A causa esta na mensagem acima."
+  ok "perfil escolhido: $PERFIL"
 
   # `auth token` so responde com sessao valida. A saida vai para o lixo porque
   # contem o token.
@@ -436,16 +428,9 @@ EOF
 
   # Pasta do produto, lida pelo inventario e unica onde proposta aprovada
   # escreve notebook. Espelha databricks.paths no settings da squad.
-  LOGIN="$("$DBX" current-user me --profile "$PERFIL" -o json | "$PY" -c 'import json,sys; print(json.load(sys.stdin)["userName"])')"
-  if [[ "${LOGIN,,}" != "${USUARIO_DATABRICKS,,}" ]]; then
-    aviso "Databricks autenticou como '$LOGIN'; selecione '$USUARIO_DATABRICKS' no novo login SSO"
-    "$DBX" auth login --host "$HOST" --profile "$PERFIL"
-    LOGIN="$("$DBX" current-user me --profile "$PERFIL" -o json | "$PY" -c 'import json,sys; print(json.load(sys.stdin)["userName"])')"
-    if [[ "${LOGIN,,}" != "${USUARIO_DATABRICKS,,}" ]]; then
-      falha "Databricks autenticou como '$LOGIN', mas config/usuarios.local.yaml espera '$USUARIO_DATABRICKS'."
-    fi
-  fi
-  ok "Databricks autenticado como $LOGIN, conforme config/usuarios.local.yaml"
+  LOGIN="$("$PY" -m docsquad.preparo conta-databricks "$DBX" "$PERFIL")" \
+    || falha "Nao consegui confirmar a conta do Databricks. A causa esta na mensagem acima."
+  ok "Databricks: $LOGIN, perfil $PERFIL gravado em config/usuarios.local.yaml"
   PASTA="/Workspace/Users/$LOGIN/$PASTA_PRODUTO"
   if "$DBX" workspace get-status "$PASTA" --profile "$PERFIL" >/dev/null 2>&1; then
     ok "pasta $PASTA ja existe"

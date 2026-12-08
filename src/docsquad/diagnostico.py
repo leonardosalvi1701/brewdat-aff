@@ -20,8 +20,10 @@ from urllib.parse import urlparse
 
 import requests
 from . import auth
+from .auth import _host_normal
 from .config import (ROOT, USUARIOS_LOCAL, _load_yaml, arquivo_da_squad,
-                     host_databricks, perfil_databricks, squad_ativa)
+                     host_databricks, perfil_databricks, preenchido, squad_ativa)
+from .identidade import confere, exibir
 
 OK, AVISO, FALHA = "ok", "aviso", "falha"
 
@@ -47,11 +49,6 @@ def comparar_identidade(assunto: str, esperado: str,
 CAMPOS_USUARIO = ("azure", "databricks", "github", "devops_email", "git_email")
 
 
-def _preenchido(valor: str) -> bool:
-    valor = (valor or "").strip()
-    return bool(valor) and not valor.startswith("PREENCHER") and not valor.startswith("<")
-
-
 def checar_usuarios(cfg: dict, arquivo: Path | None = None,
                     settings_versionado: Path | None = None) -> list[Achado]:
     """Confere o arquivo local de identidade, e avisa se ela ainda esta no versionado."""
@@ -64,16 +61,19 @@ def checar_usuarios(cfg: dict, arquivo: Path | None = None,
                               "que cria o arquivo a partir de config/usuarios.example.yaml."))
     else:
         usuarios = cfg.get("usuarios") or {}
-        faltam = [c for c in CAMPOS_USUARIO if not _preenchido(usuarios.get(c, ""))]
+        faltam = [c for c in CAMPOS_USUARIO if not preenchido(usuarios.get(c, ""))]
+        # Nome ou email: um dos dois basta para reconhecer a conta do DevOps.
+        if preenchido(usuarios.get("devops_nome", "")) and "devops_email" in faltam:
+            faltam.remove("devops_email")
         if faltam:
             achados.append(Achado(FALHA, "usuarios", "preencha "
                                   + ", ".join(f"usuarios.{c}" for c in faltam)
                                   + f" em {USUARIOS_LOCAL}."))
         else:
-            achados.append(Achado(OK, "usuarios", f"{USUARIOS_LOCAL}, cinco campos preenchidos"))
+            achados.append(Achado(OK, "usuarios", f"{USUARIOS_LOCAL}, campos preenchidos"))
     if settings_versionado.exists():
         legado = (_load_yaml(str(settings_versionado)) or {}).get("usuarios") or {}
-        if any(_preenchido(v) for v in legado.values()):
+        if any(preenchido(v) for v in legado.values()):
             achados.append(Achado(AVISO, "usuarios",
                                   "config/settings.yaml, que e versionado, ainda tem dados de "
                                   "usuarios. Confira que estao no arquivo local e descarte: "
@@ -86,18 +86,30 @@ def checar_identidades_locais(cfg: dict) -> list[Achado]:
     usuarios = cfg.get("usuarios", {})
     achados = []
     try:
-        r = subprocess.run(["az", "account", "show", "--query", "user.name", "-o", "tsv"],
-                           capture_output=True, text=True, timeout=20, check=False)
-        atual = r.stdout.strip() if r.returncode == 0 else ""
-    except (OSError, subprocess.TimeoutExpired):
-        atual = ""
-    achados.append(comparar_identidade("Azure", usuarios.get("azure", ""), atual))
+        achados.append(comparar_identidade("Azure", usuarios.get("azure", ""),
+                                           auth.conta_azure()))
+    except auth.SemCredencial as exc:
+        achados.append(Achado(FALHA, "Azure", str(exc)))
 
     email_git = subprocess.run(["git", "-C", str(ROOT), "config", "--local", "user.email"],
                                capture_output=True, text=True, timeout=20, check=False)
     atual_git = email_git.stdout.strip() if email_git.returncode == 0 else ""
     achados.append(comparar_identidade("Git", usuarios.get("git_email", ""), atual_git))
     return achados
+
+
+def checar_identidade_devops(cfg: dict, conta: dict) -> Achado:
+    """A conta do DevOps contra o email ou o nome declarado."""
+    usuarios = cfg.get("usuarios") or {}
+    email, nome = (v if preenchido(v) else "" for v in
+                   (usuarios.get("devops_email", ""), usuarios.get("devops_nome", "")))
+    if confere(conta, email, nome):
+        return Achado(OK, "Identidade DevOps",
+                      f"{exibir(conta)} (conforme {USUARIOS_LOCAL})")
+    return Achado(FALHA, "Identidade DevOps",
+                  f"autenticado como {exibir(conta)}, mas {USUARIOS_LOCAL} espera "
+                  f"{exibir({'nome': nome, 'email': email})}. Se a conta e sua, rode "
+                  "scripts/preparar_ambiente.sh para confirmar.")
 
 
 def checar_identidade_github(cfg: dict) -> list[Achado]:
@@ -170,10 +182,6 @@ def checar_clis(clis: list[str] | None = None) -> list[Achado]:
 
 # ---------- perfil ----------
 
-def _host_normal(host: str) -> str:
-    return host.strip().rstrip("/").lower()
-
-
 def checar_host(host: str) -> list[Achado]:
     """Host com redirecionamento faz a requisicao chegar sem credencial.
 
@@ -203,7 +211,7 @@ def checar_perfil(nome: str, origem: str, no_terminal: str,
         achados.append(Achado(
             AVISO, "perfil",
             f"o terminal exporta DATABRICKS_CONFIG_PROFILE={no_terminal}, mas o "
-            f"aff usa databricks.perfil={nome} de {origem}. Comandos da CLI "
+            f"aff usa o perfil {nome}, de {origem}. Comandos da CLI "
             "chamados sem `--profile` podem usar o perfil exportado; remova a "
             "variavel com `unset DATABRICKS_CONFIG_PROFILE`."))
     if not nome:
@@ -220,23 +228,42 @@ def checar_perfil(nome: str, origem: str, no_terminal: str,
         achados.append(Achado(
             FALHA, "perfil",
             f"`{nome}` (do {origem}) nao existe em {auth.arquivo_databrickscfg()}. "
-            f"Existentes: {', '.join(perfis) or 'nenhum'}."))
+            f"Existentes: {', '.join(perfis) or 'nenhum'}. "
+            + auth.como_trocar_perfil(perfis, host)))
         return achados
     p = perfis[nome]
     if p["tipo"] not in auth.TIPOS_SSO:
         achados.append(Achado(
             FALHA, "perfil",
             f"`{nome}` usa auth_type={p['tipo']}, e o aff precisa de login SSO. "
-            f"Defina outro nome em databricks.perfil em {arquivo_da_squad()} e rode "
-            "scripts/preparar_ambiente.sh."))
+            + auth.como_trocar_perfil(perfis, host)))
         return achados
     if host and _host_normal(p["host"]) != _host_normal(host):
         achados.append(Achado(
             FALHA, "perfil",
             f"`{nome}` aponta para {p['host']}, e DATABRICKS_HOST para {host}. "
-            "O token de um workspace nao vale no outro."))
+            "O token de um workspace nao vale no outro. "
+            + auth.como_trocar_perfil(perfis, host)))
         return achados
     achados.append(Achado(OK, "perfil", f"{nome} (do {origem}), SSO, {p['host']}"))
+    return achados
+
+
+def checar_variaveis(host_da_squad: str) -> list[Achado]:
+    """Variavel do terminal que passa na frente do perfil e do host da squad."""
+    achados = []
+    if os.getenv("DATABRICKS_TOKEN", "").strip():
+        achados.append(Achado(
+            AVISO, "DATABRICKS_TOKEN",
+            "definido no terminal ou no .env, e passa na frente do perfil. Se nao "
+            "foi de proposito, rode `unset DATABRICKS_TOKEN` e confira o .env."))
+    host = os.getenv("DATABRICKS_HOST", "").strip()
+    if host and host_da_squad and _host_normal(host) != _host_normal(host_da_squad):
+        achados.append(Achado(
+            AVISO, "DATABRICKS_HOST",
+            f"o terminal ou o .env aponta para {host}, e o workspace da squad e "
+            f"{host_da_squad}. Se nao foi de proposito, rode `unset DATABRICKS_HOST` "
+            "e confira o .env."))
     return achados
 
 

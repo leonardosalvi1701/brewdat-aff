@@ -24,7 +24,7 @@ import shutil
 import subprocess
 from pathlib import Path
 
-from .config import arquivo_da_squad, host_databricks, settings
+from .config import arquivo_da_squad, host_databricks, usuario
 
 # Id de recurso do Azure DevOps no Entra ID. E publico e igual em qualquer
 # tenant, e nao um identificador da Ambev.
@@ -42,49 +42,78 @@ class SemCredencial(RuntimeError):
     """Nao ha como autenticar no Azure DevOps ou no Databricks."""
 
 
+class SemLoginAzure(SemCredencial):
+    """O `az` funciona, e nao ha sessao valida: refazer o login resolve."""
+
+
+# O `az` grava log e cache em ~/.azure a cada comando. Num sandbox de agente
+# que bloqueia essa pasta ele quebra mesmo com a sessao valida, e refazer o
+# login nao resolve.
+_SEM_ESCRITA = ("read-only file system", "permission denied", "operation not permitted")
+_SEM_LOGIN = ("az login", "aadsts", "interaction_required", "no subscription found")
+
+
+def _erro_az(stderr: str) -> SemCredencial:
+    """Traduz a falha do `az` pela causa, sem confundir pane com falta de login."""
+    linhas = [l.strip() for l in (stderr or "").splitlines() if l.strip()]
+    com_erro = [l for l in linhas if "error" in l.casefold()]
+    detalhe = (com_erro or linhas or ["sem detalhe"])[-1]
+    texto = (stderr or "").casefold()
+    if any(s in texto for s in _SEM_ESCRITA):
+        return SemCredencial(
+            f"O `az` nao conseguiu gravar na pasta dele: {detalhe}\n"
+            "Isso nao quer dizer que falta login. Se o comando rodou num agente "
+            "com sandbox, libere a escrita em ~/.azure ou rode fora do sandbox. "
+            "Fora de agente, confira o dono e a permissao de ~/.azure.")
+    if any(s in texto for s in _SEM_LOGIN):
+        return SemLoginAzure(
+            f"Sem sessao valida no Azure: {detalhe}\n"
+            "Rode scripts/preparar_ambiente.sh, que refaz o az login.")
+    return SemCredencial(
+        f"O `az` falhou, e nao por falta de login: {detalhe}\n"
+        "Rode `az account show` no terminal para ver o erro completo.")
+
+
+def _az(args: list[str], timeout: int) -> str:
+    if shutil.which("az") is None:
+        raise SemCredencial(
+            "O comando `az` nao esta instalado, e nenhum AZDO_PAT foi definido.\n"
+            + INSTRUCAO)
+    try:
+        proc = subprocess.run(["az", *args], capture_output=True, text=True,
+                              timeout=timeout, check=False)
+    except subprocess.TimeoutExpired as exc:
+        raise SemCredencial(
+            f"`az {' '.join(args[:2])}` passou de {timeout}s sem responder.") from exc
+    if proc.returncode != 0:
+        raise _erro_az(proc.stderr)
+    return proc.stdout
+
+
+def conta_azure(timeout: int = 60) -> str:
+    """Conta da sessao do `az`. Levanta `SemLoginAzure` so quando falta login."""
+    return _az(["account", "show", "--query", "user.name", "-o", "tsv"], timeout).strip()
+
+
 def token_entra(timeout: int = 60) -> str:
     """Token de acesso do Entra ID para o Azure DevOps, via `az`.
 
     Levanta `SemCredencial` com o que fazer a seguir, e nunca com a saida crua
     do `az`, que e longa e enterra a acao no meio.
     """
-    if shutil.which("az") is None:
-        raise SemCredencial(
-            "O comando `az` nao esta instalado, e nenhum AZDO_PAT foi definido.\n"
-            + INSTRUCAO)
-
-    esperado = settings().get("usuarios", {}).get("azure", "").strip()
+    esperado = usuario("azure")
     if esperado:
-        identidade = subprocess.run(
-            ["az", "account", "show", "--query", "user.name", "-o", "tsv"],
-            capture_output=True, text=True, timeout=timeout, check=False)
-        atual = identidade.stdout.strip() if identidade.returncode == 0 else ""
+        atual = conta_azure(timeout)
         if atual.casefold() != esperado.casefold():
             raise SemCredencial(
-                f"Azure autenticado como '{atual or 'desconhecido'}', mas "
+                f"Azure autenticado como '{atual}', mas "
                 f"config/usuarios.local.yaml espera '{esperado}'. Rode "
-                "scripts/preparar_ambiente.sh e escolha a conta configurada.")
+                "scripts/preparar_ambiente.sh para confirmar a conta ou trocar o login.")
 
+    saida = _az(["account", "get-access-token", "--resource", RECURSO_DEVOPS,
+                 "--output", "json"], timeout)
     try:
-        proc = subprocess.run(
-            ["az", "account", "get-access-token", "--resource", RECURSO_DEVOPS,
-             "--output", "json"],
-            capture_output=True, text=True, timeout=timeout, check=False)
-    except subprocess.TimeoutExpired as exc:
-        raise SemCredencial(
-            f"`az account get-access-token` passou de {timeout}s sem responder."
-        ) from exc
-
-    if proc.returncode != 0:
-        erro = (proc.stderr or "").strip().splitlines()
-        detalhe = erro[-1] if erro else "sem detalhe"
-        raise SemCredencial(
-            f"O `az` nao devolveu token: {detalhe}\n"
-            "Normalmente e sessao expirada ou de outra conta. Rode "
-            "scripts/preparar_ambiente.sh para autenticar com usuarios.azure.")
-
-    try:
-        return json.loads(proc.stdout)["accessToken"]
+        return json.loads(saida)["accessToken"]
     except (json.JSONDecodeError, KeyError) as exc:
         raise SemCredencial(
             "O `az` respondeu num formato inesperado, sem accessToken.") from exc
@@ -113,14 +142,30 @@ def cabecalho(pat: str | None) -> tuple[dict, str]:
 # por isso nao aparece no .env.example nem nas mensagens.
 
 def instrucao_databricks() -> str:
-    esperado = settings().get("usuarios", {}).get("databricks", "")
     return (
-        "Autentique no Databricks pelo login SSO. A CLI nao aceita usuario no "
-        "comando de login; escolha no navegador a conta configurada em "
-        f"usuarios.databricks ({esperado}) e o script confirma o login.\n"
-        "Rode scripts/preparar_ambiente.sh para usar databricks.perfil e o host "
-        "definidos na configuracao."
+        "Autentique no Databricks pelo login SSO: rode "
+        "scripts/preparar_ambiente.sh, que reaproveita o perfil que voce ja tem "
+        "no workspace da squad e so cria outro se nenhum servir."
     )
+
+
+def _host_normal(host: str) -> str:
+    return (host or "").strip().rstrip("/").lower()
+
+
+def perfis_que_servem(perfis: dict[str, dict] | None, host: str) -> list[str]:
+    """Perfis de login SSO que ja apontam para o workspace `host`."""
+    return [nome for nome, p in (perfis or {}).items()
+            if p["tipo"] in TIPOS_SSO and _host_normal(p["host"]) == _host_normal(host)]
+
+
+def como_trocar_perfil(perfis: dict[str, dict] | None, host: str) -> str:
+    servem = perfis_que_servem(perfis, host)
+    if servem:
+        return (f"Servem para este workspace: {', '.join(servem)}. Escolha com "
+                "scripts/preparar_ambiente.sh --perfil <nome>.")
+    return "Rode scripts/preparar_ambiente.sh, que cria um perfil SSO."
+
 
 # `auth token` so le o cache do login SSO. Perfil de outro tipo autentica a
 # CLI normalmente, aparece como valido em `databricks auth profiles`, e mesmo
@@ -231,16 +276,14 @@ def checar_perfil(perfil: str) -> None:
         raise SemCredencial(
             f"O perfil `{perfil}` nao existe em {arquivo_databrickscfg()}. "
             f"Perfis existentes: {existentes}.\n"
-            f"Confira databricks.perfil em {arquivo_da_squad()}, ou crie o perfil:\n"
-            f"  {_comando_login(perfil, None)}")
+            + como_trocar_perfil(perfis, host_databricks()))
     tipo = perfis[perfil]["tipo"]
     if tipo not in TIPOS_SSO:
         raise SemCredencial(
             f"O perfil `{perfil}` usa auth_type={tipo}, e o aff precisa de "
             "perfil de login SSO (auth_type=databricks-cli). Ele autentica a "
             "CLI, mas nao deixa token para o aff ler.\n"
-            f"Altere databricks.perfil em {arquivo_da_squad()} para um nome de "
-            "perfil SSO e rode scripts/preparar_ambiente.sh.")
+            + como_trocar_perfil(perfis, host_databricks()))
 
 
 def token_databricks(perfil: str, timeout: int = 60) -> str:
