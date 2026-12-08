@@ -1,7 +1,7 @@
 # Indice das decisoes de negocio da Revenue. As da ferramenta estao em
 # decisions/_index.yaml. Os numeros ate 0017 sao da epoca em que o indice era um
 # so, e foram mantidos porque cards e papers ja os citam. Decisao nova da squad
-# usa o prefixo dela: ADR-REVENUE-0001 em diante. Ver ADR-0020.
+# usa o prefixo dela: ADR-REVENUE-0001 em diante. Ver ADR-0022.
 # status: vigente | superseded | proposta
 
 decisoes:

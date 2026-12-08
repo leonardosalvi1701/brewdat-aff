@@ -141,10 +141,44 @@ def quem_sou_eu():
 
 
 @app.command()
+def sprints(time: str = typer.Option(None, "--time", help="Time do board. Vazio = o do settings."),
+            projeto: str = typer.Option(None, "--projeto", help="Projeto do DevOps.")):
+    """Lista as sprints do time, com datas e se ja encerraram."""
+    devops = DevOpsClient(team=time, project=projeto)
+    t = Table(title=f"Sprints: {devops.team}")
+    for col in ("Id", "Nome", "Inicio", "Fim", "Situacao"):
+        t.add_column(col, overflow="fold")
+    for it in devops.iterations():
+        a = it.get("attributes") or {}
+        t.add_row(it["id"], it.get("name", ""), str(a.get("startDate", ""))[:10],
+                  str(a.get("finishDate", ""))[:10], a.get("timeFrame", ""))
+    console.print(t)
+
+
+@app.command()
 def collect(janela: int = typer.Option(None, help="Janela de commits em dias."),
-            sem_databricks: bool = typer.Option(False)):
+            sem_databricks: bool = typer.Option(False),
+            sem_github: bool = typer.Option(False, "--sem-github"),
+            time: str = typer.Option(None, "--time",
+                                     help="Time do board de outra squad. Vazio = o do settings."),
+            projeto: str = typer.Option(None, "--projeto", help="Projeto do DevOps."),
+            sprint_id: str = typer.Option(None, "--sprint",
+                                          help="Id da iteracao, ou ultima-encerrada. "
+                                               "Vazio = corrente."),
+            sem_prs: bool = typer.Option(False, "--sem-prs",
+                                         help="Nao ler os PRs citados nos cards."),
+            perfil_databricks: str = typer.Option(
+                None, "--perfil-databricks",
+                help="Perfil para ler os notebooks citados nos cards. Vazio = nao le."),
+            repo_referencia: list[str] = typer.Option(
+                None, "--repo-referencia",
+                help="Repo onde procurar PR candidato de card sem PR citado. Repetivel.")):
     """Gera o snapshot que alimenta os agentes."""
-    snap = collect_mod.snapshot(janela_dias=janela, com_databricks=not sem_databricks)
+    snap = collect_mod.snapshot(janela_dias=janela, com_databricks=not sem_databricks,
+                                time=time, projeto=projeto, sprint=sprint_id,
+                                com_github=not sem_github, com_prs=not sem_prs,
+                                databricks_notebooks=_databricks(perfil_databricks),
+                                repos_referencia=_repos_referencia(repo_referencia))
     destino = collect_mod.save(snap)
     console.print(f"[green]Snapshot salvo:[/] {destino}")
     console.print(f"  sprint: {snap['sprint']}")
@@ -157,6 +191,51 @@ def collect(janela: int = typer.Option(None, help="Janela de commits em dias."),
         console.print(f"  [yellow]notebooks: nao coletados[/] ({snap['notebooks_erro']})")
     else:
         console.print(f"  notebooks: {len(snap['notebooks'])}")
+
+
+def _repos_referencia(informados: list[str] | None) -> list[str]:
+    """Os da chamada; sem eles, `github.repos_referencia` do settings, se houver."""
+    return list(informados or settings().get("github", {}).get("repos_referencia") or [])
+
+
+def _databricks(perfil: str | None):
+    """Cliente para ler notebook so quando a pessoa escolheu o perfil."""
+    return DatabricksClient(perfil=perfil) if perfil else None
+
+
+@app.command()
+def evidencias(snapshot: str = typer.Option(None, "--snapshot",
+                                            help="Snapshot a completar. Vazio = o mais recente."),
+               sem_prs: bool = typer.Option(False, "--sem-prs"),
+               perfil_databricks: str = typer.Option(
+                   None, "--perfil-databricks",
+                   help="Perfil para ler os notebooks citados. Vazio = nao le."),
+               repo_referencia: list[str] = typer.Option(
+                   None, "--repo-referencia",
+                   help="Repo onde procurar PR candidato de card sem PR citado. Repetivel.")):
+    """Le os PRs e notebooks citados nos cards de um snapshot ja salvo."""
+    destino, c = collect_mod.enriquecer_salvo(
+        snapshot, com_prs=not sem_prs,
+        databricks_notebooks=_databricks(perfil_databricks),
+        repos_referencia=_repos_referencia(repo_referencia))
+    console.print(f"[green]Snapshot completado:[/] {destino}")
+    console.print(f"  PRs citados: {c['prs']}   notebooks citados: {c['notebooks']}   "
+                  f"nao lidos: {c['nao_lidos']}   PRs candidatos: {c['prs_candidatos']}   "
+                  f"buscas com falha: {c['buscas_com_falha']}   "
+                  f"outros do Databricks: {c['outros_databricks']}")
+
+
+@app.command()
+def kpis(snapshot: str = typer.Option(None, "--snapshot",
+                                      help="Snapshot da sprint. Vazio = o mais recente.")):
+    """Calcula as metricas da secao 3 e grava no snapshot. Definicoes: ADR-0021."""
+    from .kpis import tabela
+    destino, k = collect_mod.gravar_kpis(snapshot)
+    console.print(f"[green]Metricas gravadas em:[/] {destino}")
+    for linha in tabela(k):
+        console.print(linha, highlight=False, markup=False)
+    if k.get("sairam_da_sprint"):
+        console.print(f"Planejados que sairam da sprint: {len(k['sairam_da_sprint'])}")
 
 
 @app.command()
@@ -180,6 +259,11 @@ def notebooks():
 @app.command("sprint-review")
 def sprint_review(
         de: str = typer.Option(None, "--de", help="Review de outra pessoa."),
+        squad: bool = typer.Option(False, "--squad",
+                                   help="Um documento so para a squad inteira."),
+        pessoas: str = typer.Option(None, "--pessoas",
+                                    help="Com --squad: nomes ou emails separados por "
+                                         "virgula. Vazio = todos os cards."),
         snapshot: str = typer.Option(None, "--snapshot",
                                      help="Caminho do snapshot. Vazio = o mais recente."),
         saida: str = typer.Option(None, "--saida", help="Arquivo de destino.")):
@@ -190,6 +274,15 @@ def sprint_review(
     branco de proposito, porque nao estao no DevOps.
     """
     snap = collect_mod.carregar(snapshot)
+    if squad:
+        lista = [p.strip() for p in (pessoas or "").split(",") if p.strip()]
+        texto = review_mod.rascunho_squad(snap, lista)
+        destino = saida or review_mod.salvar_squad(texto, snap)
+        if saida:
+            open(saida, "w", encoding="utf-8").write(texto)
+        console.print(f"[green]Rascunho da squad salvo:[/] {destino}")
+        console.print(f"  sprint: {snap.get('sprint')}   snapshot: {snap.get('_arquivo')}")
+        return
     pessoa = de or _resolver_pessoa(DevOpsClient(), None, meus=True)
 
     texto = review_mod.rascunho(snap, pessoa)

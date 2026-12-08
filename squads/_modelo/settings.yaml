@@ -26,6 +26,10 @@ devops:
   # entregue de fato, aceite incluido
   estados_concluidos: [Done]
   estados_ativos: [PREENCHER_ESTADOS_ATIVOS]
+  # Opcionais, usados em `aff kpis` e no tempo de desenvolvimento da sprint
+  # review. Descomente se os nomes da squad forem outros; estes sao os padroes.
+  # estados_desenvolvimento: [Developing, In Progress]
+  # estados_cancelados: [Canceled, Cancelled, Removed]
 
   # Transicoes que o executor pode aplicar depois de aprovadas, no formato
   # [origem, destino]. Vazio e o comeco seguro: nenhuma. Transicao para estado
@@ -37,6 +41,8 @@ devops:
 github:
   # repos de onde vem a evidencia de commit, no formato org/repo. Pode ser vazio.
   repos: []
+  # opcional: repos onde `aff collect` procura PR candidato de card sem PR citado
+  # repos_referencia: [org/repo]
   janela_dias: 14
 
 databricks:

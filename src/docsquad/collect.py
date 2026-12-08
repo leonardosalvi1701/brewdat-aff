@@ -10,15 +10,29 @@ import json
 from datetime import datetime, timezone
 from pathlib import Path
 
+from . import evidencias
 from .config import caminho_squad, path, settings, squad_ativa
 from .connectors import (DatabricksClient, DevOpsClient, GitHubClient,
                          frente, responsavel)
 
 
-def snapshot(janela_dias: int | None = None, com_databricks: bool = True) -> dict:
+def snapshot(janela_dias: int | None = None, com_databricks: bool = True,
+             time: str | None = None, projeto: str | None = None,
+             sprint: str | None = None, com_github: bool = True,
+             com_prs: bool = True, databricks_notebooks=None,
+             repos_referencia: list[str] | None = None) -> dict:
+    """Snapshot da sprint de um time.
+
+    `time` e `projeto` apontam para outra squad sem editar `settings.yaml`.
+    `sprint` e o id da iteracao, ou `ultima-encerrada` para a sprint fechada
+    mais recente; vazio continua sendo a corrente.
+    """
     cfg = settings()
-    devops = DevOpsClient()
-    board = devops.sprint_board()
+    devops = DevOpsClient(team=time, project=projeto)
+    iteration_id = sprint
+    if sprint == "ultima-encerrada":
+        iteration_id = devops.ultima_encerrada()["id"]
+    board = devops.sprint_board(iteration_id)
 
     # O DevOps e o unico insumo obrigatorio: sem ele nao ha sprint para
     # descrever. GitHub e Databricks sao evidencia, e boa parte da squad nao
@@ -27,11 +41,14 @@ def snapshot(janela_dias: int | None = None, com_databricks: bool = True) -> dic
     # cards, entao a ausencia vira registro no snapshot, e nao excecao.
     por_card: dict[str, list[dict]] = {}
     commits_erro = None
-    try:
-        commits = GitHubClient().commits_all_repos(since_days=janela_dias)
-        por_card = GitHubClient.group_by_card(commits)
-    except Exception as exc:
-        commits_erro = str(exc)
+    if not com_github:
+        commits_erro = "coleta de commits desligada (--sem-github)"
+    else:
+        try:
+            commits = GitHubClient().commits_all_repos(since_days=janela_dias)
+            por_card = GitHubClient.group_by_card(commits)
+        except Exception as exc:
+            commits_erro = str(exc)
 
     notebooks = []
     notebooks_erro = None
@@ -64,12 +81,33 @@ def snapshot(janela_dias: int | None = None, com_databricks: bool = True) -> dic
             wi["_comments"] = devops.comments(wi["id"])
         except Exception:
             wi["_comments"] = []
+        # Sem historico, o tempo de desenvolvimento fica em branco no
+        # rascunho, e nao estimado.
+        try:
+            wi["_estados"] = devops.historico_estado(wi["id"])
+        except Exception:
+            wi["_estados"] = None
+
+    # PRs e notebooks citados nos proprios cards. Ver `evidencias`.
+    evidencias_erro = None
+    try:
+        github = GitHubClient() if com_prs else None
+    except Exception as exc:
+        github, evidencias_erro = None, str(exc)
+    ini_sprint, fim_sprint = _datas_sprint(board)
+    contagem = evidencias.enriquecer(todos, github=github,
+                                     databricks=databricks_notebooks,
+                                     repos_referencia=repos_referencia,
+                                     inicio_sprint=ini_sprint, fim_sprint=fim_sprint)
 
     return {
+        "evidencias": contagem | {"erro": evidencias_erro},
         "gerado_em": datetime.now(timezone.utc).isoformat(timespec="seconds"),
         "sprint": board["iteration"].get("name"),
         "iteration_id": board["iteration"].get("id"),
-        "squad": cfg["squad"]["nome"],
+        "squad": time or cfg["squad"]["nome"],
+        "time": devops.team,
+        "projeto": devops.project,
         "board": board,
         "commits_sem_card": por_card.get("_sem_card", []),
         "commits_erro": commits_erro,
@@ -115,6 +153,51 @@ def carregar(caminho: str | None = None) -> dict:
     except ValueError:
         referencia = str(alvo)
     return snap | {"_arquivo": referencia}
+
+
+def _datas_sprint(board: dict):
+    attrs = (board.get("iteration") or {}).get("attributes") or {}
+    return (evidencias._dia(attrs.get("startDate", "")),
+            evidencias._dia(attrs.get("finishDate", "")))
+
+
+def enriquecer_salvo(caminho: str | None, com_prs: bool = True,
+                     databricks_notebooks=None,
+                     repos_referencia: list[str] | None = None) -> tuple[str, dict]:
+    """Le PRs e notebooks citados num snapshot ja salvo, e regrava o arquivo.
+
+    O board nao e consultado de novo: o estado dos cards continua o do
+    snapshot, e so a evidencia de codigo e acrescentada, com a data da leitura.
+    """
+    snap = carregar(caminho)
+    arquivo = path(snap.pop("_arquivo"))
+    b = snap["board"]
+    todos = b["concluidos"] + b["aguardando_validacao"] + b["ativos"] + b["outros"]
+    github = GitHubClient() if com_prs else None
+    ini_sprint, fim_sprint = _datas_sprint(b)
+    contagem = evidencias.enriquecer(todos, github=github,
+                                     databricks=databricks_notebooks,
+                                     repos_referencia=repos_referencia,
+                                     inicio_sprint=ini_sprint, fim_sprint=fim_sprint)
+    snap["evidencias"] = contagem | {
+        "erro": None,
+        "repos_referencia": repos_referencia or [],
+        "lidas_em": datetime.now(timezone.utc).isoformat(timespec="seconds")}
+    arquivo.write_text(json.dumps(snap, ensure_ascii=False, indent=2, default=str),
+                       encoding="utf-8")
+    return str(arquivo), contagem
+
+
+def gravar_kpis(caminho: str | None) -> tuple[str, dict]:
+    """Calcula as metricas da sprint do snapshot e grava nele, em `kpis`."""
+    from .kpis import coletar
+    snap = carregar(caminho)
+    arquivo = path(snap.pop("_arquivo"))
+    devops = DevOpsClient(team=snap.get("time"), project=snap.get("projeto"))
+    snap["kpis"] = coletar(snap, devops)
+    arquivo.write_text(json.dumps(snap, ensure_ascii=False, indent=2, default=str),
+                       encoding="utf-8")
+    return str(arquivo), snap["kpis"]
 
 
 def save(snap: dict) -> str:

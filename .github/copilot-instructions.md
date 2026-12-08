@@ -31,7 +31,7 @@ em uso, e é essa que substitui `<squad>` em todo caminho deste repositório.
 
 Ler sempre `squads/<squad>/regras.md`: é o que a squad soma aos padrões comuns,
 e vale sobre eles quando for mais específico. Não usar regra, termo ou número
-de outra squad, salvo pedido explícito. Ver ADR-0020.
+de outra squad, salvo pedido explícito. Ver ADR-0022.
 
 
 Na escrita, a separação depende da janela de permissão da ferramenta, gerada

@@ -3,7 +3,7 @@
 A configuracao tem duas partes. `config/settings.yaml` e comum a todas as
 squads. `squads/<squad>/settings.yaml` descreve o processo real de uma squad, e
 muda quando o processo muda. As duas sao juntadas na leitura, sem secao
-repetida: uma squad nao redefine a politica comum do portao. Ver ADR-0020.
+repetida: uma squad nao redefine a politica comum do portao. Ver ADR-0022.
 
 Os testes do portao nao podem depender desses arquivos: se dependessem, uma
 mudanca legitima de processo quebraria a garantia central do repo, e a tentacao

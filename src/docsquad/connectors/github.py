@@ -2,6 +2,8 @@
 from __future__ import annotations
 
 import re
+import subprocess
+import time
 from datetime import datetime, timedelta, timezone
 
 import requests
@@ -13,11 +15,31 @@ from ..config import env, settings
 CARD_REF = re.compile(r"(?:AB#|#|\[)\s*(\d{5,8})")
 
 
+def _token() -> str:
+    """GITHUB_TOKEN primeiro; sem ele, a sessao do `gh auth login`.
+
+    Muita gente da squad ja tem o `gh` autenticado e nao tem token no .env.
+    Ler PR so precisa de leitura, e a sessao do `gh` serve.
+    """
+    valor = env("GITHUB_TOKEN", required=False)
+    if valor:
+        return valor
+    try:
+        r = subprocess.run(["gh", "auth", "token"], capture_output=True, text=True,
+                           timeout=20, check=False)
+    except (OSError, subprocess.TimeoutExpired):
+        r = None
+    if r is not None and r.returncode == 0 and r.stdout.strip():
+        return r.stdout.strip()
+    raise RuntimeError("Sem GITHUB_TOKEN no .env e sem sessao do gh. "
+                       "Rode `gh auth login` ou preencha GITHUB_TOKEN.")
+
+
 class GitHubClient:
     def __init__(self, token: str | None = None):
         self.s = requests.Session()
         self.s.headers.update({
-            "Authorization": f"Bearer {token or env('GITHUB_TOKEN')}",
+            "Authorization": f"Bearer {token or _token()}",
             "Accept": "application/vnd.github+json",
             "X-GitHub-Api-Version": "2022-11-28",
         })
@@ -30,8 +52,36 @@ class GitHubClient:
                     f"config/usuarios.local.yaml espera '{esperado}'. Confira "
                     "GITHUB_TOKEN.")
 
+    # Intervalo minimo entre buscas, pelos limites por minuto do GitHub: 10
+    # para busca de codigo e 30 para busca de PR. Espacar antes e mais barato
+    # que bater no limite e esperar a janela reabrir.
+    INTERVALO_BUSCA = {"/search/code": 6.5, "/search/issues": 2.2}
+
+    def _espacar(self, url: str) -> None:
+        for trecho, intervalo in self.INTERVALO_BUSCA.items():
+            if trecho in url:
+                ultimo = getattr(self, "_ultima_busca", {}).get(trecho, 0.0)
+                falta = intervalo - (time.monotonic() - ultimo)
+                if falta > 0:
+                    time.sleep(falta)
+                self.__dict__.setdefault("_ultima_busca", {})[trecho] = time.monotonic()
+
     def _get(self, url: str, **params):
-        r = self.s.get(url, params=params, timeout=60)
+        for tentativa in range(3):
+            self._espacar(url)
+            r = self.s.get(url, params=params, timeout=60)
+            limite = (r.status_code in (403, 429)
+                      and ("rate limit" in r.text.lower()
+                           or r.headers.get("X-RateLimit-Remaining") == "0"))
+            if not limite or tentativa == 2:
+                break
+            # Limite estourado mesmo assim: espera o que o GitHub pedir, ate 65 s.
+            if r.headers.get("Retry-After"):
+                espera = int(r.headers["Retry-After"])
+            else:
+                reset = int(r.headers.get("X-RateLimit-Reset", "0") or 0)
+                espera = reset - int(time.time()) + 1
+            time.sleep(max(1, min(65, espera)))
         r.raise_for_status()
         return r.json()
 
@@ -89,6 +139,39 @@ class GitHubClient:
             for k in keys:
                 grouped.setdefault(k, []).append(c)
         return grouped
+
+    def _paginado(self, url: str) -> list[dict]:
+        out, page = [], 1
+        while True:
+            batch = self._get(url, per_page=100, page=page)
+            out.extend(batch)
+            if len(batch) < 100:
+                return out
+            page += 1
+
+    def pull(self, repo: str, numero: int) -> dict:
+        """Um PR inteiro para o snapshot: dados, arquivos com diff e commits."""
+        from ..evidencias import resumo_pr
+        base = f"https://api.github.com/repos/{repo}/pulls/{numero}"
+        return resumo_pr(self._get(base), self._paginado(f"{base}/files"),
+                         self._paginado(f"{base}/commits"))
+
+    def buscar_codigo(self, consulta: str) -> list[str]:
+        """Caminhos de arquivo que casam com a busca de codigo do GitHub."""
+        data = self._get("https://api.github.com/search/code", q=consulta, per_page=30)
+        return [i["path"] for i in data.get("items", [])]
+
+    def buscar_prs(self, consulta: str) -> list[int]:
+        data = self._get("https://api.github.com/search/issues", q=consulta, per_page=20)
+        return [i["number"] for i in data.get("items", []) if i.get("pull_request")]
+
+    def commits_no_caminho(self, repo: str, caminho: str, desde: str, ate: str) -> list[dict]:
+        return self._get(f"https://api.github.com/repos/{repo}/commits", path=caminho,
+                         since=desde, until=ate, per_page=50)
+
+    def prs_do_commit(self, repo: str, sha: str) -> list[int]:
+        data = self._get(f"https://api.github.com/repos/{repo}/commits/{sha}/pulls")
+        return [d["number"] for d in data]
 
     def files_changed(self, repo: str, sha: str) -> list[str]:
         data = self._get(f"https://api.github.com/repos/{repo}/commits/{sha}")

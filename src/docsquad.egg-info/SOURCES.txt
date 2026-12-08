@@ -6,6 +6,8 @@ src/docsquad/cli.py
 src/docsquad/collect.py
 src/docsquad/config.py
 src/docsquad/diagnostico.py
+src/docsquad/evidencias.py
+src/docsquad/kpis.py
 src/docsquad/sprint_review.py
 src/docsquad.egg-info/PKG-INFO
 src/docsquad.egg-info/SOURCES.txt
@@ -27,6 +29,7 @@ tests/test_decidir.py
 tests/test_devops.py
 tests/test_diagnostico.py
 tests/test_gate.py
+tests/test_kpis.py
 tests/test_sprint_review.py
 tests/test_squads.py
 tests/test_usuarios_local.py

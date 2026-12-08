@@ -78,8 +78,51 @@ class DatabricksClient:
                          direct_download="false")
         return base64.b64decode(data["content"]).decode("utf-8", errors="replace")
 
+    def experimento(self, experiment_id: str, max_runs: int = 50) -> dict:
+        """Nome do experimento do MLflow e as runs, com parametros e metricas.
+
+        So leitura. `runs/search` e POST na API, mas e consulta: nao cria nem
+        altera run.
+        """
+        exp = self._get("/api/2.0/mlflow/experiments/get",
+                        experiment_id=str(experiment_id)).get("experiment", {})
+        runs = self._post("/api/2.0/mlflow/runs/search",
+                          {"experiment_ids": [str(experiment_id)],
+                           "max_results": max_runs}).get("runs", [])
+
+        def kv(lista):
+            return {x.get("key"): x.get("value") for x in lista or []}
+
+        return {
+            "nome": exp.get("name"),
+            "runs": [{"nome": (r.get("info") or {}).get("run_name"),
+                      "status": (r.get("info") or {}).get("status"),
+                      "inicio_ms": (r.get("info") or {}).get("start_time"),
+                      "parametros": kv((r.get("data") or {}).get("params")),
+                      "metricas": kv((r.get("data") or {}).get("metrics"))}
+                     for r in runs],
+        }
+
     def notebook_status(self, path: str) -> dict:
         return self._get("/api/2.0/workspace/get-status", path=path)
+
+    def caminho_por_id(self, object_id: str) -> str | None:
+        """Caminho de um objeto do workspace a partir do object id do link.
+
+        A API publica de workspace so trabalha por caminho. Esta consulta usa o
+        endpoint de busca de objeto por id e devolve None se o workspace nao o
+        oferecer, para o chamador registrar o link como nao resolvido em vez
+        de adivinhar.
+        """
+        try:
+            data = self._get("/api/2.0/workspace/get-status",
+                             object_id=str(object_id))
+        except requests.HTTPError:
+            return None
+        caminho = data.get("path")
+        if caminho and str(data.get("object_id")) == str(object_id):
+            return caminho
+        return None
 
     def inventory(self, paths: list[str] | None = None) -> list[dict]:
         """Inventario de notebooks com tamanho e contagem de celulas de codigo.

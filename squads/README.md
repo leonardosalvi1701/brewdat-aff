@@ -1,7 +1,7 @@
 # squads
 
 O que e de cada squad mora aqui, uma pasta por squad. O resto do repo e a
-ferramenta, igual para todas. Ver ADR-0020.
+ferramenta, igual para todas. Ver ADR-0022.
 
 | Na pasta da squad | O que e |
 |---|---|

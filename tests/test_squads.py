@@ -1,4 +1,4 @@
-"""Separacao entre a ferramenta e o que e de cada squad (ADR-0020).
+"""Separacao entre a ferramenta e o que e de cada squad (ADR-0022).
 
 O que se garante: ninguem le o board de outro time por engano, e nenhuma squad
 afrouxa pela configuracao dela o que e comum a todas.

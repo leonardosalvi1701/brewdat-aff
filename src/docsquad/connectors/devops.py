@@ -111,6 +111,19 @@ class DevOpsClient:
         url = f"{self.org_url}/{self._project}/{self._team}/_apis/work/teamsettings/iterations"
         return self._get(url).get("value", [])
 
+    def ultima_encerrada(self) -> dict:
+        """A sprint encerrada mais recente do time, e nao a que esta aberta.
+
+        A review se escreve sobre sprint fechada: o board da corrente ainda
+        anda, e a review dela contaria como entregue o que pode voltar.
+        """
+        passadas = [i for i in self.iterations()
+                    if (i.get("attributes") or {}).get("timeFrame") == "past"
+                    and (i.get("attributes") or {}).get("finishDate")]
+        if not passadas:
+            raise RuntimeError(f"Nenhuma sprint encerrada para o time '{self.team}'.")
+        return max(passadas, key=lambda i: i["attributes"]["finishDate"])
+
     def iteration_work_item_ids(self, iteration_id: str) -> list[int]:
         url = (f"{self.org_url}/{self._project}/{self._team}/_apis/work/teamsettings/"
                f"iterations/{iteration_id}/workitems")
@@ -118,8 +131,9 @@ class DevOpsClient:
         return [rel["target"]["id"] for rel in data.get("workItemRelations", [])
                 if rel.get("target")]
 
-    def work_items(self, ids: list[int], fields: list[str] | None = None) -> list[dict]:
-        """Batch de ate 200 por chamada."""
+    def work_items(self, ids: list[int], fields: list[str] | None = None,
+                   as_of: str | None = None) -> list[dict]:
+        """Batch de ate 200 por chamada. `as_of` le os campos como estavam na data."""
         if not ids:
             return []
         fields = fields or [
@@ -133,6 +147,8 @@ class DevOpsClient:
         url = f"{self.org_url}/{self._project}/_apis/wit/workitemsbatch"
         for i in range(0, len(ids), 200):
             body = {"ids": ids[i:i + 200], "fields": fields}
+            if as_of:
+                body["asOf"] = as_of
             out.extend(self._post(url, body).get("value", []))
         return out
 
@@ -171,6 +187,19 @@ class DevOpsClient:
             "ativos": ativos,
             "outros": outros,
         }
+
+    def ids_na_iteracao_em(self, iteration_path: str, quando: str) -> list[int]:
+        """Ids dos cards que estavam na iteracao no instante `quando` (ISO).
+
+        Consulta WIQL com ASOF: e leitura, apesar de ir por POST. E o que da
+        o escopo planejado de verdade, porque o board de hoje ja perdeu os
+        cards que sairam da sprint e ganhou os que entraram depois.
+        """
+        caminho = iteration_path.replace("'", "''")
+        query = (f"SELECT [System.Id] FROM WorkItems "
+                 f"WHERE [System.IterationPath] = '{caminho}' ASOF '{quando}'")
+        url = f"{self.org_url}/{self._project}/{self._team}/_apis/wit/wiql"
+        return [w["id"] for w in self._post(url, {"query": query}).get("workItems", [])]
 
     def titulos(self, ids: list[int]) -> dict[int, str]:
         """Titulo de cada id, num batch so. Usado para nomear a frente pelo pai."""
@@ -213,6 +242,15 @@ class DevOpsClient:
         """Historico de mudancas. Util para reconstruir o que aconteceu na sprint."""
         url = f"{self.org_url}/{self._project}/_apis/wit/workItems/{work_item_id}/updates"
         return self._get(url).get("value", [])
+
+    def historico_estado(self, work_item_id: int) -> list[dict]:
+        """Cada mudanca de estado do card, com data, na ordem em que aconteceu.
+
+        E daqui que sai o tempo de desenvolvimento quando o card nao tem
+        comentario suficiente para contar o andamento: a data e fato do board,
+        e nao interpretacao.
+        """
+        return transicoes(self.updates(work_item_id))
 
     # ---------- ESCRITA (so chamada pelo Executor) ----------
 
@@ -260,6 +298,21 @@ class DevOpsClient:
                           "url": f"{self.org_url}/_apis/wit/workItems/{parent_id}"},
             })
         return self._patch(url, patch)
+
+
+def transicoes(updates: list[dict]) -> list[dict]:
+    """Extrai as mudancas de `System.State` do historico de updates."""
+    saida = []
+    for u in updates:
+        f = u.get("fields") or {}
+        estado = f.get("System.State")
+        if not estado or "newValue" not in estado:
+            continue
+        quando = ((f.get("System.ChangedDate") or {}).get("newValue")
+                  or u.get("revisedDate") or "")
+        saida.append({"de": estado.get("oldValue", ""), "para": estado["newValue"],
+                      "em": quando})
+    return saida
 
 
 # ---------- identidade de pessoa ----------

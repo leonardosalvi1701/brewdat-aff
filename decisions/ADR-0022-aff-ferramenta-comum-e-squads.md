@@ -1,5 +1,5 @@
 ---
-id: ADR-0020
+id: ADR-0022
 titulo: "AFF: ferramenta comum, com o que e de cada squad em squads/"
 status: proposta
 data: 2026-12-07
@@ -10,7 +10,7 @@ substituida_por:
 impacta: [settings, glossario, rubricas, papeis, templates, contracts, knowledge, review-log, decisions, setup]
 ---
 
-# ADR-0020: AFF, ferramenta comum, com o que e de cada squad em squads/
+# ADR-0022: AFF, ferramenta comum, com o que e de cada squad em squads/
 
 ## Contexto
 O repositorio nasceu como `brewdat-revenue-docs`, documentacao assistida da

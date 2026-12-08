@@ -90,8 +90,22 @@ decisoes:
     arquivo: ADR-0019-padrao-de-apresentacao.md
 
   - id: ADR-0020
+    titulo: "PRs e notebooks citados no card entram como evidencia da sprint review"
+    status: proposta
+    projeto: docsquad
+    data: 2026-12-02
+    arquivo: ADR-0020-evidencia-de-codigo-na-sprint-review.md
+
+  - id: ADR-0021
+    titulo: "Metricas da sprint review calculadas do board, com escopo do primeiro dia"
+    status: proposta
+    projeto: docsquad
+    data: 2026-12-02
+    arquivo: ADR-0021-metricas-da-sprint-review.md
+
+  - id: ADR-0022
     titulo: "AFF: ferramenta comum, com o que e de cada squad em squads/"
     status: proposta
     projeto: docsquad
     data: 2026-12-07
-    arquivo: ADR-0020-aff-ferramenta-comum-e-squads.md
+    arquivo: ADR-0022-aff-ferramenta-comum-e-squads.md
