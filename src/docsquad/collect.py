@@ -78,6 +78,17 @@ def snapshot(janela_dias: int | None = None, com_databricks: bool = True) -> dic
     }
 
 
+def _mais_recente(candidatos: list[Path]) -> Path:
+    """O ultimo coletado, pela data no fim do nome e, no mesmo dia, pela hora.
+
+    A ordem do nome inteiro nao serve: ela compara a sprint antes da data, e
+    S5-Q3-26 ficaria na frente de S4-Q4-26.
+    """
+    dia = max(p.stem[-10:] for p in candidatos)
+    return max((p for p in candidatos if p.stem[-10:] == dia),
+               key=lambda p: json.loads(p.read_text(encoding="utf-8"))["gerado_em"])
+
+
 def carregar(caminho: str | None = None) -> dict:
     """Le um snapshot salvo. Sem caminho, o mais recente da squad.
 
@@ -89,12 +100,12 @@ def carregar(caminho: str | None = None) -> dict:
     if caminho:
         alvo = Path(caminho)
     else:
-        candidatos = sorted(caminho_squad("knowledge", "cards").glob("snapshot-*.json"))
+        candidatos = list(caminho_squad("knowledge", "cards").glob("snapshot-*.json"))
         if not candidatos:
             raise FileNotFoundError(
                 f"Nenhum snapshot em squads/{squad_ativa()}/knowledge/cards/. "
                 "Rode antes: aff collect")
-        alvo = candidatos[-1]
+        alvo = _mais_recente(candidatos)
     snap = json.loads(alvo.read_text(encoding="utf-8"))
     # relativo a raiz do repo: o caminho vai para o frontmatter do rascunho, e
     # um caminho absoluto ali vaza o home de quem gerou e nao serve para mais

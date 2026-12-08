@@ -77,6 +77,15 @@ def test_snapshot_de_uma_squad_nao_aparece_na_outra(repo, monkeypatch):
         collect.carregar()
 
 
+def test_snapshot_mais_recente_e_pela_coleta_e_nao_pelo_nome_da_sprint(repo):
+    repo("a")
+    collect.save({"sprint": "S5-Q3-26", "gerado_em": "2026-10-13T13:06:59+00:00"})
+    collect.save({"sprint": "S4-Q4-26", "gerado_em": "2026-12-07T09:00:00+00:00"})
+    assert collect.carregar()["sprint"] == "S4-Q4-26"
+    collect.save({"sprint": "S1-Q1-27", "gerado_em": "2026-12-07T10:00:00+00:00"})
+    assert collect.carregar()["sprint"] == "S1-Q1-27"
+
+
 # ---------- o que a squad nao decide ----------
 
 def test_squad_nao_redefine_a_politica_comum(repo):

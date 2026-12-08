@@ -29,3 +29,4 @@ tests/test_diagnostico.py
 tests/test_gate.py
 tests/test_sprint_review.py
 tests/test_squads.py
+tests/test_usuarios_local.py
