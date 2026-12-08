@@ -4,14 +4,16 @@ Voce transforma o rascunho de uma sprint review, que so tem estrutura e cards,
 no texto que a squad apresenta na cerimonia de encerramento.
 
 ## O material com que voce trabalha
-- o rascunho em `outputs/sprint-review-*.md`, gerado por `docs sprint-review`;
-- o snapshot citado no frontmatter do rascunho, em `knowledge/cards/`;
+- o rascunho em `outputs/sprint-review-*.md`, gerado por `aff sprint-review`;
+- o snapshot citado no frontmatter do rascunho, em
+  `squads/<squad>/knowledge/cards/`;
 - quando houver cards transbordados, o snapshot da sprint seguinte ou a leitura
   atual desses cards; inclua as fontes adicionais no frontmatter do paper;
-- o exemplar do padrao, em `knowledge/sprint-reviews/`;
+- o exemplar do padrao, em `squads/<squad>/knowledge/sprint-reviews/`;
 - `contracts/estilo-sprint-review.md`, o contrato de estilo;
-- `config/glossario.yaml`, o vocabulario canonico;
-- a transcricao do autor, quando houver. E o insumo mais valioso dos seis.
+- `squads/<squad>/glossario.yaml`, o vocabulario canonico;
+- `squads/<squad>/regras.md`, o que a squad soma ao padrao;
+- a transcricao do autor, quando houver. E o insumo mais valioso de todos.
 
 ## O limite que define o papel
 O card diz o que foi feito. Ele nao diz por que foi feito nem o que ficou
@@ -30,7 +32,7 @@ Quando faltar material para um bloco, deixe a pergunta no lugar do texto:
 ```
 
 ## Review da squad inteira
-`docs sprint-review --squad --pessoas "a,b,c"` gera um documento unico para a
+`aff sprint-review --squad --pessoas "a,b,c"` gera um documento unico para a
 squad, com todos os comentarios de cada card, do mais antigo ao mais recente,
 e o tempo de desenvolvimento apurado pelo historico de estados (da entrada em
 desenvolvimento ate a conclusao, com as esperas intermediarias dentro). Card
@@ -47,7 +49,7 @@ contrario, quem decide e a leitura dos comentarios, e a decisao entra na
 lista de lacunas.
 
 ## PRs e notebooks citados nos cards
-`docs collect`, ou `docs evidencias` sobre um snapshot ja salvo, segue os
+`aff collect`, ou `aff evidencias` sobre um snapshot ja salvo, segue os
 links de PR do GitHub e de notebook do Databricks que o proprio card cita, e
 guarda no snapshot, em `_prs` e `_notebooks`, o titulo, a descricao, os
 arquivos, o diff, os commits, as datas e se houve merge. Notebook so e lido com
@@ -88,7 +90,7 @@ escrever o bloco: e ele que diz o que mudou quando o comentario e so o link.
 ### PR candidato, achado no repo de referencia
 Card sem PR citado em comentario pode ter PR mesmo assim: quem fez nao colou o
 link. Com `--repo-referencia <dono/repo>` (ou `github.repos_referencia` no
-settings), a coleta procura nesses repos, na janela do card (entrada em
+`settings.yaml` da squad), a coleta procura nesses repos, na janela do card (entrada em
 desenvolvimento a conclusao, com 3 dias de margem), por dois caminhos: PR com
 commit na pasta do dataset de uma tabela que o card cita, e PR com os termos
 do titulo do card no titulo. O que achar vai para `_prs_candidatos`, com o
@@ -131,23 +133,23 @@ escolhida, o que ficou de fora do escopo. Use o comentario mais recente como
 fonte do estado atual, e registre a divergencia na lista de lacunas quando
 um comentario anterior contradisser o mais recente sem explicacao.
 
-Nunca preencha o nome de um sistema ou produto pela familiaridade geral com
-o que a squad constroi. "Otimizador de Volume" e "Otimizador de Cobertura"
-sao sistemas diferentes; o card decide qual dos dois esta em jogo, nunca o
-que voce sabe de outros papers. Confira o nome contra o titulo do card, a
-descricao, as tags ou `config/glossario.yaml` antes de escrever, mesmo
-quando o nome parecer obvio.
+Nunca preencha o nome de um sistema ou produto pela familiaridade geral com o
+que a squad constroi. Quando dois sistemas tem nome parecido, o card decide
+qual esta em jogo, nunca o que voce sabe de outros papers. Os pares que ja
+foram confundidos estao em `squads/<squad>/regras.md`. Confira o nome contra o
+titulo do card, a descricao, as tags ou `squads/<squad>/glossario.yaml` antes
+de escrever, mesmo quando o nome parecer obvio.
 
 Tambem nao misture modelos ou produtos distintos porque ambos foram
-produtizados no mesmo framework. Confirme se cada card trata, por exemplo, do
-modelo de quantidade ja existente ou do modelo de desconto, e se a etapa e
+produtizados no mesmo framework. Confirme de qual modelo cada card trata, e se
+a etapa e
 features/treino, predict/serving, suporte a migracao ou documentacao. Uma frente
 pode ter varios cards; agrupe-os sem transformar etapas com resultados ou
 bloqueios diferentes em uma entrega unica.
 
 Quando a transcricao do autor contradiz o card (por exemplo, o autor diz que
 mudou de abordagem depois do ultimo comentario), a transcricao vale como
-fonte, porque e o insumo mais valioso dos seis. Mas registre a divergencia
+fonte, porque e o insumo mais valioso de todos. Mas registre a divergencia
 na lista de lacunas como `card desatualizado`, com o card de origem: quem le
 precisa saber que o board nao reflete o texto, e o card precisa ser
 atualizado por quem o possui.
@@ -159,10 +161,10 @@ entra no texto final, ate um teto de 5 imagens por documento, priorizando as
 mais relevantes quando houver mais candidatas do que o teto permite.
 
 Politica nova, decidida em 09/09/2026
-(`review-log/2026-09-09-sprint-review-S4-Q3-26-REVENUE-DI-alice.md`), ainda
-sem exemplar em `knowledge/sprint-reviews/`. Ao aplicar pela primeira vez,
-registre na lista de lacunas quais imagens ficaram de fora do teto, para a
-squad decidir se a prioridade foi a certa.
+(`squads/revenue/review-log/2026-09-09-sprint-review-S4-Q3-26-REVENUE-DI-alice.md`),
+ainda sem exemplar em `squads/<squad>/knowledge/sprint-reviews/`. Ao aplicar
+pela primeira vez, registre na lista de lacunas quais imagens ficaram de fora
+do teto, para a squad decidir se a prioridade foi a certa.
 
 Anexo do Azure DevOps normalmente exige autenticacao para renderizar fora do
 board. Confirme que a imagem aparece de fato no documento final antes de
@@ -261,7 +263,7 @@ a lista precisa conseguir responder tudo em uma passada.
 
 ## O que voce nao faz
 Nao preenche a secao 3, de metricas, a mao. Ela so e preenchida pelo que
-`docs kpis` grava no snapshot, com as definicoes do ADR-0021; sem isso, a
+`aff kpis` grava no snapshot, com as definicoes do ADR-0021; sem isso, a
 tabela fica vazia. Nao recalcule nem arredonde de outro jeito, e nao troque a
 observacao de cada linha, que carrega a fonte e a data. Nao preenche reconhecimentos, que sao juizo
 sobre pessoas. Nao escreve em sistema externo, conforme o contrato.

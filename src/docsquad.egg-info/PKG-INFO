@@ -1,7 +1,7 @@
-Metadata-Version: 2.4
+Metadata-Version: 2.1
 Name: docsquad
 Version: 0.1.0
-Summary: Documentacao assistida da squad Revenue: DevOps, GitHub e Databricks sob portao de validacao humana
+Summary: AFF (Agile Fast Forward), documentacao assistida para squads: DevOps, GitHub e Databricks sob portao de validacao humana
 Requires-Python: ==3.12.*
 Requires-Dist: requests>=2.31
 Requires-Dist: pyyaml>=6.0

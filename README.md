@@ -1,17 +1,22 @@
-# brewdat-revenue-docs
+# AFF, Agile Fast Forward
 
-Repositorio de documentacao assistida da squad Revenue, feito para generalizar:
-cada pessoa do time liga as proprias credenciais e o agente de IA que ja usa, e
+Documentacao assistida para squads: a IA rascunha, voce aprova. Cada pessoa do
+time liga as proprias credenciais e o agente de IA que ja usa, e
 passa a interagir com os proprios cards de forma automatica e dinamica. O
 agente le Azure DevOps, GitHub e Databricks, e ajuda a automatizar etapas de
 documentacao e de validacao de tarefas, como escrever o rascunho da sprint
 review ou o comentario de um card a partir do que de fato mudou. Sempre sob
 validacao humana explicita: o agente nunca escreve nada sozinho, so propoe.
 
-> **Depois de clonar, preencha primeiro `usuarios` e confira `databricks.perfil` em `config/settings.yaml`; so
-> entao rode `scripts/preparar_ambiente.sh`, antes de usar qualquer comando
-> `docs`.** O script instala o que falta, exige o login no Azure e cria o seu
-> perfil SSO do Databricks. Sem ele o `docs` nao autentica. Ver
+A ferramenta e uma so, e o que e de cada squad (board, glossario, regras,
+decisoes) mora em `squads/<squad>/`. A Revenue e a primeira. Para cadastrar a
+sua, ver [squads/README.md](squads/README.md).
+
+> **Depois de clonar, rode `scripts/preparar_ambiente.sh` antes de usar
+> qualquer comando `aff`.** Na primeira vez ele cria
+> `config/usuarios.local.yaml` e para, para voce preencher a sua identidade;
+> na segunda, instala o que falta, exige o login no Azure e cria o seu perfil
+> SSO do Databricks. Sem ele o `aff` nao autentica. Ver
 > [Preparacao do ambiente](#preparacao-do-ambiente).
 
 ---
@@ -44,36 +49,41 @@ Passo a passo, do clone ao primeiro comentario publicado num card.
 
 Antes de comecar:
 
-- **no Windows, tudo roda dentro do WSL**, inclusive o clone. O `docs` so
+- **no Windows, tudo roda dentro do WSL**, inclusive o clone. O `aff` so
   enxerga as CLIs instaladas no mesmo ambiente em que ele roda: um `az`
-  instalado no Windows nao serve para o `docs` do WSL;
+  instalado no Windows nao serve para o `aff` do WSL;
 - **Python 3.12 instalado.** O script instala as CLIs, mas nao o Python, e o
   projeto exige a serie 3.12 (`requires-python = "==3.12.*"`).
 
-Sao quatro passos:
+Sao cinco passos:
 
 ```bash
 # 1. clonar
-git clone https://github.com/leonardosalvi1701/brewdat-revenue-docs.git
-cd brewdat-revenue-docs
+git clone https://github.com/leonardosalvi1701/brewdat-aff.git
+cd brewdat-aff
 
-# 2. editar config/settings.yaml: trocar os cinco PREENCHER_... da secao
-#    usuarios pelos seus dados, e conferir databricks.perfil (padrao: revenue)
+# 2. rodar o script uma vez: ele cria config/usuarios.local.yaml e para.
+#    --squad e o nome da sua pasta em squads/
+scripts/preparar_ambiente.sh --squad revenue
 
-# 3. preparar o ambiente: instala, faz os logins e confere tudo
-scripts/preparar_ambiente.sh
+# 3. editar config/usuarios.local.yaml: trocar os cinco PREENCHER_...
+#    pelos seus dados
 
-# 4. ativar o ambiente, em todo terminal novo
+# 4. rodar o script de novo: instala, faz os logins e confere tudo
+scripts/preparar_ambiente.sh --squad revenue
+
+# 5. ativar o ambiente, em todo terminal novo
 source .venv/bin/activate
 ```
 
-O que vai em cada campo do passo 2 esta na tabela de
+O que vai em cada campo do passo 3 esta na tabela de
 [Primeiro passo](#primeiro-passo-informar-sua-identidade-depois-rodar-o-script-obrigatorio).
-So identificadores: nada de token, senha ou chave. O script para antes de
-instalar qualquer coisa se algum campo continuar vazio ou com `PREENCHER_...`.
+So identificadores: nada de token, senha ou chave. O arquivo fica fora do git,
+entao seus dados nao vao para commit. O script para antes de instalar
+qualquer coisa se algum campo continuar vazio ou com `PREENCHER_...`.
 
 **Pronto quando** o script termina com `ok Azure DevOps` e `ok Databricks`, e
-`docs quem-sou-eu` mostra voce. O que o script faz, as opcoes e o caminho
+`aff quem-sou-eu` mostra voce. O que o script faz, as opcoes e o caminho
 manual estao em [Preparacao do ambiente](#preparacao-do-ambiente).
 
 ### 2. Autenticar nas fontes de dado
@@ -94,20 +104,21 @@ por isso, o script verifica a conta retornada e para se ela diferir de
 `usuarios.azure`. Consulte a [documentacao de login interativo do Azure CLI](https://learn.microsoft.com/en-us/cli/azure/authenticate-azure-cli-interactively).
 
 `AZDO_USER_EMAIL` e preenchido a partir de `usuarios.devops_email` e usado pelo
-`--meus`; `docs config-check` confirma o e-mail que o Azure DevOps devolve.
+`--meus`; `aff config-check` confirma o e-mail que o Azure DevOps devolve.
 `AZDO_PAT` no `.env` fica so para execucao sem sessao interativa. Preenchido,
 ele tem precedencia sobre o `az login`, e a identidade devolvida pelo DevOps
 continua sendo comparada com o campo configurado.
 
 ```bash
-docs config-check       # valida credenciais sem escrever nada
-docs quem-sou-eu        # confirma como o DevOps te identifica
+aff config-check       # valida credenciais sem escrever nada
+aff quem-sou-eu        # confirma como o DevOps te identifica
+aff squad              # qual squad esta em uso
 ```
 
 #### 2.2 GitHub (opcional: evidencia de commit)
 
 Sem isso, o snapshot sai sem evidencia de commit e registra a ausencia em
-vez de falhar. Com isso, `docs collect` traz os commits de cada repo
+vez de falhar. Com isso, `aff collect` traz os commits de cada repo
 configurado e os correlaciona ao card pela mensagem (`AB#2680725`,
 `#2680725` ou `[2680725]`), e essa correlacao vira materia-prima para a
 sprint review e para o comentario de card.
@@ -117,10 +128,10 @@ sprint review e para o comentario de card.
    voce quer acompanhar (`repo`, no classico; `Contents: Read-only`, no
    fine-grained). Se a org `BrewDat` usa SSO, autorize o token para ela logo
    depois de criar.
-2. Preencha `GITHUB_TOKEN` no `.env`. `docs config-check` consulta a identidade
+2. Preencha `GITHUB_TOKEN` no `.env`. `aff config-check` consulta a identidade
    associada ao token e compara o login com `usuarios.github`.
 3. Confira se o repo que voce quer acompanhar esta em
-   `config/settings.yaml`, em `github.repos`. E uma lista, nao um campo
+   `squads/<squad>/settings.yaml`, em `github.repos`. E uma lista, nao um campo
    unico: se voce trabalha em mais de um repo (por exemplo o
    `BrewDat/brewtiful`, alem do repo do modelo de volume ja configurado),
    acrescente uma linha por repo:
@@ -133,7 +144,7 @@ sprint review e para o comentario de card.
    ```
 
    Essa lista e compartilhada pela squad inteira, entao editar
-   `config/settings.yaml` e igual a editar `estados_validacao` ou qualquer
+   esse arquivo e igual a editar `estados_validacao` ou qualquer
    outro pedaco do processo real: vale para todo mundo, confira com o time
    antes de mudar.
 4. Referencie o numero do card na mensagem de commit (`AB#2680725` ou
@@ -144,7 +155,7 @@ sprint review e para o comentario de card.
 
 Sem isso, o snapshot sai sem inventario de notebook. Com isso, o agente
 sabe quais notebooks mudaram e quais ainda nao tem cabecalho documentado
-(`docs notebooks`), o que tambem vira materia-prima para documentacao e
+(`aff notebooks`), o que tambem vira materia-prima para documentacao e
 comentario de card.
 
 O workspace nao permite gerar token pessoal: o acesso e por perfil SSO. O
@@ -153,28 +164,28 @@ script consulta `databricks current-user me` depois do login e para se a conta
 nao corresponder a `usuarios.databricks`.
 
 1. O nome do perfil e configurado em `databricks.perfil` no
-   `config/settings.yaml`. O script cria ou autentica essa entrada em
+   `squads/<squad>/settings.yaml`. O script cria ou autentica essa entrada em
    `~/.databrickscfg`. Para criar a mao, trocar ou recriar, ver
    [Criar o perfil do Databricks](#criar-o-perfil-do-databricks).
-2. `DATABRICKS_HOST` ja vem preenchido no `.env.example` com o workspace da
-   squad.
-3. A pasta do produto no workspace e `/Workspace/Users/<seu login>/revenue-docs`,
+2. O workspace e `databricks.host`, no mesmo arquivo. `DATABRICKS_HOST` no
+   `.env`, se preenchido, tem precedencia.
+3. A pasta do produto no workspace e `/Workspace/Users/<seu login>/aff`,
    e cada pessoa tem a sua. E dela que o inventario le, e so nela que uma
    proposta aprovada pode escrever notebook. O script cria a pasta se ela
    nao existir. A mao:
    ```bash
-   databricks workspace mkdirs "/Workspace/Users/<seu login>/revenue-docs" --profile revenue
+   databricks workspace mkdirs "/Workspace/Users/<seu login>/aff" --profile revenue
    ```
    Troque `revenue` pelo valor de `databricks.perfil` se voce configurou outro
    nome.
-   Em `config/settings.yaml` o caminho aparece como
-   `/Workspace/Users/{usuario}/revenue-docs`: o `{usuario}` e trocado pelo
+   Em `squads/<squad>/settings.yaml` o caminho aparece como
+   `/Workspace/Users/{usuario}/aff`: o `{usuario}` e trocado pelo
    login de quem esta autenticado, entao a mesma linha serve para a squad
    inteira.
 
 ```bash
-docs config-check       # valida DevOps e Databricks, nao checa GitHub
-docs collect            # se o GitHub estiver certo, sai sem commits_erro
+aff config-check       # valida DevOps e Databricks, nao checa GitHub
+aff collect            # se o GitHub estiver certo, sai sem commits_erro
 ```
 
 ### 3. Ligar ao agente de IA que voce usa
@@ -205,9 +216,9 @@ python scripts/sync_agent_files.py --check   # falha se algum estiver atrasado
 ### 4. Puxar a sprint e gerar o paper da review
 
 ```bash
-docs collect                       # snapshot: cards + commits + notebooks
-docs sprint --meus                 # conferir os seus cards, nos grupos da review
-docs sprint-review                 # rascunho da sua parte, em outputs/
+aff collect                       # snapshot: cards + commits + notebooks
+aff sprint --meus                 # conferir os seus cards, nos grupos da review
+aff sprint-review                 # rascunho da sua parte, em outputs/
 ```
 
 Dai em diante e trabalho do papel `/escritor-sprint-review` (ver "A sprint
@@ -228,15 +239,15 @@ referenciaram o card (se o GitHub estiver conectado) e o notebook que mudou
 (se o Databricks estiver conectado). Voce so aponta o arquivo:
 
 Pelo chat, o caminho normal, voce so pede: "comenta isso no card 2680725".
-O agente gera a proposta, mostra o texto exato com `docs show`, e pede para
-rodar `docs approve <id> --aplicar`. A ferramenta para e pergunta se pode
+O agente gera a proposta, mostra o texto exato com `aff show`, e pede para
+rodar `aff approve <id> --aplicar`. A ferramenta para e pergunta se pode
 executar: aprovar ali e a sua aprovacao, e publica. Recusar ali nao publica
 nada, e a proposta continua pendente.
 
 ```bash
-docs propose comment 2680725 --file rascunho.md   # agente: proposals/pending/*.json
-docs show a3f9c210                                # agente: o texto exato, na conversa
-docs approve a3f9c210 --aplicar                   # a ferramenta pergunta; voce aprova
+aff propose comment 2680725 --file rascunho.md   # agente: proposals/pending/*.json
+aff show a3f9c210                                # agente: o texto exato, na conversa
+aff approve a3f9c210 --aplicar                   # a ferramenta pergunta; voce aprova
 ```
 
 A pergunta e garantida pela configuracao de cada ferramenta, gerada de
@@ -246,17 +257,17 @@ VS Code. O que precisa estar ligado em cada uma esta em
 `agent_instructions/ferramentas/`. Ver ADR-0015.
 
 Para revisar varias de uma vez, tambem pelo chat: "revisa as propostas
-pendentes". O agente lista com `docs review` e segue uma por vez, `docs show`
+pendentes". O agente lista com `aff review` e segue uma por vez, `aff show`
 e depois `approve` ou `reject` conforme a sua resposta, com a janela
 perguntando a cada uma.
 
 A identidade de quem aprova sai do `az login`; `--by` sobrescreve. Nenhum dos
 comandos de decisao roda em CI.
 
-`docs propose` e o unico comando de escrita que um agente roda sem perguntar.
+`aff propose` e o unico comando de escrita que um agente roda sem perguntar.
 Decidir e sempre seu, na janela de permissao, dentro da conversa.
 
-`docs decidir`, o caminho interativo do terminal, fica so como contingencia
+`aff decidir`, o caminho interativo do terminal, fica so como contingencia
 para quando a janela de uma ferramenta nao funcionar (hooks desligados pela
 organizacao, Codex com aprovacao desligada). Nao e o fluxo da squad.
 
@@ -266,9 +277,11 @@ organizacao, Codex com aprovacao desligada). Nao e o fluxo da squad.
 
 ### Primeiro passo: informar sua identidade; depois rodar o script (obrigatorio)
 
-Numa maquina nova, clone o repo e edite somente a secao `usuarios` de
-`config/settings.yaml`. Substitua cada valor `PREENCHER_...` pelo identificador
-da sua propria conta:
+A sua identidade mora em `config/usuarios.local.yaml`, que fica fora do git.
+Na primeira execucao, `scripts/preparar_ambiente.sh` cria esse arquivo a
+partir de `config/usuarios.example.yaml` e para. Substitua cada valor
+`PREENCHER_...` pelo identificador da sua propria conta e rode o script de
+novo:
 
 | Campo | O que informar |
 |---|---|
@@ -280,20 +293,20 @@ da sua propria conta:
 
 Os campos que representam e-mail podem ter o mesmo valor se voce usa o mesmo
 endereco nesses servicos; `usuarios.github` continua sendo o login, nao o
-e-mail. Use identificadores, nao tokens, senhas ou chaves. Esses dados sao
-pessoais: nao os inclua em commits. O script recusa com uma mensagem indicando
-o campo enquanto houver valor vazio ou `PREENCHER_...`; essa validacao acontece
-antes de instalar dependencias ou iniciar logins.
+e-mail. Use identificadores, nao tokens, senhas ou chaves. O script recusa com
+uma mensagem indicando o campo enquanto houver valor vazio ou `PREENCHER_...`;
+essa validacao acontece antes de instalar dependencias ou iniciar logins.
 
-Confira tambem `databricks.perfil`: ele deve ser o nome do perfil SSO que o
-setup criara ou autenticara. O clone vem com `revenue`; mantenha esse valor se
-nao tiver motivo para usar outro nome. Nao altere as demais secoes, que
-descrevem a configuracao compartilhada da squad.
+`config/settings.yaml` e comum a todas as squads e e versionado: nao coloque
+dado pessoal nele. O nome do perfil SSO do Databricks, `databricks.perfil`, ja
+vem em `squads/<squad>/settings.yaml`; na Revenue e `revenue`.
 
-**O `config/settings.yaml` e versionado.** Depois de preenchido, ele aparece
-como modificado no `git status`, e assim deve ficar: nao inclua esse arquivo
-em commit. Evite `git commit -a` e `git add .` neste repo, e adicione os
-arquivos pelo nome.
+**Clone anterior ao arquivo local**, com a identidade preenchida no
+`config/settings.yaml`: o `git pull` recusa sobrescrever o arquivo alterado.
+Guarde os cinco valores (`git diff config/settings.yaml` mostra), descarte com
+`git checkout config/settings.yaml`, faca o `git pull` e rode o script, que
+cria o arquivo local para voce preencher. Se os valores continuarem no
+settings, o script os copia para o arquivo local e avisa para descartar.
 
 Para que serve cada campo, alem de identificar voce:
 
@@ -308,28 +321,29 @@ Para que serve cada campo, alem de identificar voce:
   do login SSO, que nao aceita e-mail como argumento: no navegador, entre com
   essa conta.
 
-`docs config-check` repete todas as conferencias.
+`aff config-check` repete todas as conferencias.
 
 Depois de preencher, rode `scripts/preparar_ambiente.sh`. Depois da validacao
 de identidade, ele faz, nesta ordem:
 
 1. cria o `.venv` e instala `requirements.txt`;
 2. cria o `.env` a partir do `.env.example`, se ainda nao existir, e preenche
-   `AZDO_USER_EMAIL`;
+   `AZDO_USER_EMAIL` e `AFF_SQUAD`;
 3. instala o Azure CLI, ou atualiza se estiver abaixo do minimo;
 4. **exige o `az login`**, e para se nao houver sessao valida;
 5. instala ou atualiza a CLI do Databricks;
-6. **usa `databricks.perfil` do `config/settings.yaml`** para criar ou
+6. **usa `databricks.perfil` do `squads/<squad>/settings.yaml`** para criar ou
    autenticar o perfil SSO (ver
    [Criar o perfil do Databricks](#criar-o-perfil-do-databricks));
-7. termina com `docs config-check`, que deve mostrar `ok Azure DevOps` e
+7. termina com `aff config-check`, que deve mostrar `ok Azure DevOps` e
    `ok Databricks`.
 
 O `.env` nao precisa de mais nada para o fluxo normal:
 
 | Variavel | O que fazer |
 |---|---|
-| `DATABRICKS_HOST` | ja vem com o workspace da squad |
+| `AFF_SQUAD` | o script preenche com a squad de `--squad`, ou com a unica cadastrada |
+| `DATABRICKS_HOST` | deixar de fora: o workspace vem do `settings.yaml` da squad |
 | `AZDO_USER_EMAIL` | o script preenche |
 | `AZDO_PAT` | deixar vazio: preenchido, ele passa na frente do `az login` |
 | `GITHUB_TOKEN` | opcional, para evidencia de commit (ver 2.2) |
@@ -337,16 +351,17 @@ O `.env` nao precisa de mais nada para o fluxo normal:
 Pede `sudo` apenas para instalar ou atualizar CLI, e abre o navegador para os
 dois logins. Pode ser rodado de novo sem estrago. **Rode de novo sempre que:**
 
-- o `docs` reclamar de sessao expirada ou de credencial ausente;
+- o `aff` reclamar de sessao expirada ou de credencial ausente;
 - quiser trocar ou recriar o perfil do Databricks;
 - quiser atualizar as CLIs (`--atualizar`);
 - o `.venv` for apagado ou o `requirements.txt` mudar.
 
-Em cada terminal novo, antes de usar o `docs`: `source .venv/bin/activate`.
+Em cada terminal novo, antes de usar o `aff`: `source .venv/bin/activate`.
 
 | Opcao | Efeito |
 |---|---|
-| `--perfil revenue` | compatibilidade: valida que o nome coincide com `databricks.perfil`; configure o perfil no `settings.yaml` |
+| `--squad revenue` | escolhe a squad, pelo nome da pasta em `squads/`, e grava em `AFF_SQUAD` |
+| `--perfil revenue` | compatibilidade: valida que o nome coincide com `databricks.perfil`; configure o perfil no `settings.yaml` da squad |
 | `--atualizar` | forca atualizar `az` e `databricks` mesmo acima do minimo |
 | `--device-code` | login por codigo, sem abrir navegador. Padrao no WSL |
 | `--sem-databricks` | pula a instalacao e o login do Databricks durante o setup. A conferencia final ainda exige CLI e perfil Databricks validos; use se eles ja estiverem prontos. |
@@ -359,11 +374,11 @@ a mao.
 
 | Requisito | Versao | Para que serve |
 |---|---|---|
-| Python | 3.12.x | exigido pelo projeto (`requires-python = "==3.12.*"`) e usado pelo `docs`. O script aceita versao mais nova, mas o `pip install` falha fora da serie 3.12 |
+| Python | 3.12.x | exigido pelo projeto (`requires-python = "==3.12.*"`) e usado pelo `aff`. O script procura um Python da serie 3.12, para com o comando de instalacao se nao achar, e recria o `.venv` se ele tiver sido criado com outra versao |
 | Azure CLI (`az`) | 2.60.0 | login no Azure, que autentica a leitura do Azure DevOps. **Obrigatorio** |
 | CLI do Databricks (`databricks`) | 1.0.0 | login SSO no workspace, que autentica a leitura de notebooks |
-| Sessao `az login` | valida | sem ela o `docs` nao le o board |
-| Perfil SSO do Databricks | valido, com nome em `databricks.perfil` no `settings.yaml` | sem ele o snapshot sai sem inventario de notebook |
+| Sessao `az login` | valida | sem ela o `aff` nao le o board |
+| Perfil SSO do Databricks | valido, com nome em `databricks.perfil` no `settings.yaml` da squad | sem ele o snapshot sai sem inventario de notebook |
 
 Nenhum dos dois logins usa segredo no `.env`. As CLIs guardam a sessao no
 proprio cache e renovam o token sozinhas; quando a sessao expira, a mensagem de
@@ -371,13 +386,14 @@ erro diz qual login refazer.
 
 ### Criar o perfil do Databricks
 
-O workspace nao permite gerar token pessoal, entao o `docs` acessa o
+O workspace nao permite gerar token pessoal, entao o `aff` acessa o
 Databricks por um **perfil SSO**: uma entrada com nome no arquivo
 `~/.databrickscfg`, autenticada com a sua conta corporativa. O nome e definido
-em `databricks.perfil`; o clone usa `revenue`.
+em `databricks.perfil`, no `settings.yaml` da squad. Os exemplos abaixo usam os
+valores da Revenue.
 
-**Pelo script (recomendado).** Defina `databricks.perfil` em
-`config/settings.yaml` (o clone vem com `revenue`) e rode
+**Pelo script (recomendado).** Confira `databricks.perfil` em
+`squads/<squad>/settings.yaml` e rode
 `scripts/preparar_ambiente.sh`. O script abre o login para esse perfil e
 confere que `usuarios.databricks` corresponde a conta autenticada. O código do
 repo sempre consulta o perfil configurado e passa `--profile` explicitamente
@@ -404,25 +420,24 @@ databricks auth login \
    O token nao vai para esse arquivo. Fica no cache da CLI, que o renova.
 3. Confira: `databricks auth profiles` deve listar `revenue` com
    `Valid: YES`.
-4. Aponte o repo para ele em `config/settings.yaml`:
-   ```bash
+4. Aponte o repo para ele em `squads/<squad>/settings.yaml`:
+   ```yaml
    databricks:
      perfil: revenue
    ```
-5. Confira no repo: `docs config-check` deve mostrar `ok Databricks`.
+5. Confira no repo: `aff config-check` deve mostrar `ok Databricks`.
 
 **Sessao expirada.** Rode o mesmo
 `databricks auth login --host <DATABRICKS_HOST> --profile revenue`, ou o script
 de novo.
 
-**Trocar ou apagar.** Para usar outro perfil, mude somente
-`databricks.perfil` no `config/settings.yaml` e rode o setup. `--perfil` e
-aceito apenas como validação de compatibilidade e precisa coincidir com esse
-valor. Para apagar uma entrada antiga, remova o bloco `[nome]` do
-`~/.databrickscfg`.
+**Trocar ou apagar.** Para usar outro perfil, mude somente `databricks.perfil`
+no `squads/<squad>/settings.yaml` e rode o setup. `--perfil` e aceito apenas
+como validação de compatibilidade e precisa coincidir com esse valor. Para
+apagar uma entrada antiga, remova o bloco `[nome]` do `~/.databrickscfg`.
 
 A extensao do Databricks no VS Code usa o mesmo `~/.databrickscfg`, mas nem
-todo perfil dela serve para o `docs`: so o de login SSO, com
+todo perfil dela serve para o `aff`: so o de login SSO, com
 `auth_type = databricks-cli`. Perfil `azure-cli` ou de PAT aparece como valido
 em `databricks auth profiles`, mas nao atende a autenticacao SSO usada pelo
 repo. Configure em `databricks.perfil` o nome de um perfil SSO.
@@ -440,7 +455,7 @@ O que o script faz, para quem prefere rodar cada etapa.
 
 ```bash
 python3 -m venv .venv && source .venv/bin/activate
-pip install -r requirements.txt     # inclui o proprio repo, e cria o comando `docs`
+pip install -r requirements.txt     # inclui o proprio repo, e cria o comando `aff`
 cp .env.example .env
 ```
 
@@ -472,7 +487,7 @@ No login por codigo, abrir `https://microsoft.com/devicelogin` no navegador do
 Windows e digitar o codigo que aparecer. Se a conta tiver mais de um tenant e o
 login cair no errado: `az login --tenant <tenant>`.
 
-O `docs` usa essa sessao direto, sem extensao `az devops`. Deixe `AZDO_PAT`
+O `aff` usa essa sessao direto, sem extensao `az devops`. Deixe `AZDO_PAT`
 vazio no `.env`: preenchido, ele tem precedencia sobre o `az login`.
 
 **5. Instalar a CLI do Databricks**
@@ -499,13 +514,13 @@ parte "A mao".
 **8. Conferir**
 
 ```bash
-docs config-check     # uma linha por item: repo, .env, DevOps, CLI, host, perfil, login, pasta
-docs quem-sou-eu      # como o DevOps te identifica
+aff config-check     # uma linha por item: repo, .env, DevOps, CLI, host, perfil, login, pasta
+aff quem-sou-eu      # como o DevOps te identifica
 ```
 
 ### Quando algo falha
 
-Primeiro rode `docs config-check`, e cole a saida inteira em qualquer pedido de
+Primeiro rode `aff config-check`, e cole a saida inteira em qualquer pedido de
 ajuda. Ele confere, em ordem, o repo contra o GitHub, o `.env`, o DevOps, a CLI
 do Databricks, o host, o perfil e de onde veio o nome dele, o login e a pasta
 pessoal. Cada falha diz o que fazer, e o comando sai com codigo 1 se houver
@@ -513,9 +528,12 @@ alguma. Rodar o script de novo corrige a maior parte sozinho.
 
 | Sintoma | O que fazer |
 |---|---|
-| `docs: command not found` | `source .venv/bin/activate`; se nao existir `.venv`, rodar o script |
+| `O projeto exige Python 3.12.x` | instale o Python 3.12 com o comando da mensagem e rode o script de novo |
+| `config/usuarios.local.yaml nao existe` | rode `scripts/preparar_ambiente.sh`, que cria o arquivo a partir do modelo |
+| `preencha usuarios.X em config/usuarios.local.yaml` | troque o `PREENCHER_...` daquele campo pelo seu dado |
+| `aff: command not found` | `source .venv/bin/activate`; se nao existir `.venv`, rodar o script |
 | `O az nao devolveu token` | sessao expirou: rode `scripts/preparar_ambiente.sh` para autenticar com `usuarios.azure` |
-| `O perfil X nao existe` | confira `databricks.perfil` em `config/settings.yaml` e compare com `databricks auth profiles`; rode o script para autenticar |
+| `O perfil X nao existe` | confira `databricks.perfil` em `squads/<squad>/settings.yaml` e compare com `databricks auth profiles`; rode o script para autenticar |
 | `O perfil X usa auth_type=azure-cli` | perfil que nao e SSO. Configure em `databricks.perfil` o nome de um perfil SSO e rode o setup |
 | `A CLI do Databricks nao devolveu token` | perfil SSO com sessao expirada: o comando de login sai na mensagem |
 | `CLI legada do Databricks` | pacote `databricks-cli` do pip, 0.x. O script remove do `.venv`; fora dele, `pip uninstall databricks-cli`. Depois `hash -r` |
@@ -523,7 +541,8 @@ alguma. Rodar o script de novo corrige a maior parte sozinho.
 | `401 Credential was not sent` | `DATABRICKS_HOST` com `http://`, `?o=` ou caminho: deixar so `https://<workspace>.azuredatabricks.net` |
 | `pasta ... nao existe` | rodar o script, que cria a pasta pessoal; se o caminho for fixo, sem seu login, `git pull` |
 | `repo N commit(s) atras` | `git pull` |
-| `databricks.perfil nao esta definido` | defina o nome em `config/settings.yaml` e rode `scripts/preparar_ambiente.sh` |
+| `Defina a sua squad em AFF_SQUAD` | ha mais de uma squad cadastrada: `scripts/preparar_ambiente.sh --squad <nome>` |
+| `databricks.perfil nao esta definido` | defina o nome em `squads/<squad>/settings.yaml` e rode `scripts/preparar_ambiente.sh` |
 | `autenticacao: PAT (AZDO_PAT)` sem querer | apagar o valor de `AZDO_PAT` no `.env` |
 | navegador nao abre no WSL | `scripts/preparar_ambiente.sh --device-code`; no Databricks, copiar a URL |
 
@@ -560,7 +579,10 @@ Os wrappers nao contem instrucao propria, so apontam para o arquivo do papel,
 para nao divergir. O que muda de uma ferramenta para outra, e so isso, esta em
 `agent_instructions/ferramentas/`.
 
-Alem de `docs collect`, `docs sprint` e `docs notebooks` (inventario de quais
+O comando antigo, `docs`, continua funcionando na transicao, com a mesma
+aprovacao. Use `aff`.
+
+Alem de `aff collect`, `aff sprint` e `aff notebooks` (inventario de quais
 notebooks nao tem cabecalho documentado) tambem ajudam a olhar o board antes
 de escrever.
 
@@ -568,13 +590,13 @@ de escrever.
 
 ## A sprint review
 
-O padrao nao e invencao deste repo. Ele vem do paper que a squad ja apresenta,
-guardado em `knowledge/sprint-reviews/`: cinco secoes, atividades organizadas
-por frente de trabalho e nao por card, prosa corrida em voz impessoal.
-`templates/sprint-review.md` reproduz a estrutura e
+O padrao nao e invencao deste repo. Ele vem do paper que a Revenue ja
+apresenta, guardado em `squads/revenue/knowledge/sprint-reviews/`: cinco
+secoes, atividades organizadas por frente de trabalho e nao por card, prosa
+corrida em voz impessoal. `templates/sprint-review.md` reproduz a estrutura e
 `contracts/estilo-sprint-review.md` descreve a voz.
 
-`docs sprint-review` monta o esqueleto da sua parte: pega os seus cards do
+`aff sprint-review` monta o esqueleto da sua parte: pega os seus cards do
 snapshot, agrupa por frente e abre um bloco por atividade, com os commits e o
 ultimo comentario de cada card em comentario HTML, como materia-prima.
 
@@ -593,31 +615,36 @@ Onde falta material, o rascunho deixa a lacuna a vista. Ver ADR-0009.
 | `src/docsquad/gate/` | propostas e executor. O nucleo de seguranca |
 | `scripts/` | preparacao do ambiente, sincronizacao das instrucoes e hooks |
 | `tests/` | testes automatizados e configuracao ficticia em `tests/fixtures/` |
-| `config/glossario.yaml` | vocabulario canonico. Um conceito, um termo |
-| `decisions/` | ADRs. A fonte da verdade do "por que" |
+| `config/settings.yaml` | o que e comum a todas as squads: politica do portao e formato |
+| `config/usuarios.local.yaml` | a sua identidade, fora do git. Modelo em `config/usuarios.example.yaml` |
+| `squads/<squad>/` | o que e de cada squad: processo, glossario, regras, rubrica, decisoes de negocio, review-log e knowledge. Ver `squads/README.md` |
+| `squads/_modelo/` | ponto de partida de uma squad nova |
+| `decisions/` | ADRs da ferramenta. A fonte da verdade do "por que" |
 | `contracts/` | contratos de estilo. Nao vao para o indice de busca |
-| `templates/` | os oito padroes de documento |
+| `templates/` | os sete padroes de documento comuns |
 | `agent_instructions/` | contrato, papeis, rubricas e notas por ferramenta |
-| `review-log/` | comentarios de revisores humanos, transcritos |
-| `knowledge/` | cards, commits, notebooks, dossies e sprint reviews coletados ou de referencia |
 | `outputs/` | rascunhos gerados para revisao e edicao humana |
 | `proposals/` | propostas por estado (`pending`, `approved`, `rejected`, `applied`), locais e fora do git. O registro do que foi publicado e o work item no DevOps |
 
 ---
 
-## Os oito padroes de documento
+## Os sete padroes de documento
 
 1. **Paper tecnico** (`templates/paper-tecnico.md`) - engenharia ou ciencia de dados
 2. **Paper de negocio** (`templates/paper-negocio.md`) - teto de 10 paginas
 3. **Card** (`templates/card.md`) - Descricao, DoR, DoD e lista de tarefas
-4. **Comentario de card** (`templates/card-comment.md`) - formato 📌 da squad
+4. **Comentario de card** (`templates/card-comment.md`) - formato 📌
 5. **Documentacao de notebook** (`templates/notebook-doc.md`) - dentro do proprio notebook
 6. **Sprint review** (`templates/sprint-review.md`)
-7. **Paper de resultado de experimento** (`templates/paper-resultado-experimento.md`) - resultados, Pontos de melhoria e priorizacao
-8. **Apresentacao** (`templates/apresentacao.md`) - deck no template da Ambev Tech 2026, montado por script
+7. **Apresentacao** (`templates/apresentacao.md`) - deck no template da Ambev
+   Tech 2026, montado por script
 
-Os padroes 3 e 4 foram extraidos dos 43 cards e 170 comentarios da S3-Q3-26,
-e nao desenhados: cada item do DoD e um item que a squad ja usava. Ver
+Uma squad pode ter padroes so dela em `squads/<squad>/templates/`. A Revenue tem
+um, o paper de resultado de experimento, extraido do paper do experimento de
+desconto de outubro de 2026. A regua de leitura que ele usa esta no ADR-0016.
+
+Os padroes 3 e 4 foram extraidos dos 43 cards e 170 comentarios da Revenue na
+S3-Q3-26, e nao desenhados: cada item do DoD e um item que a squad ja usava. Ver
 ADR-0010, que registra tambem as duas excecoes, o DoR e o portao de
 `Waiting-QA`.
 
@@ -626,13 +653,9 @@ esta em `contracts/estilo-notebook.md`. A documentacao apresenta o contexto e
 os conceitos, descreve metodologia e variaveis, contextualiza cada secao,
 interpreta as saidas e fecha com uma sintese. Ver ADR-0014.
 
-O padrao 7 foi extraido do paper do experimento de desconto de outubro de
-2026, publicado no Loop. A regua de leitura que ele usa esta no ADR-0016.
-
-O padrao 8 foi extraido do deck do mesmo experimento, apresentado a area de
-negocio em 30/11/2026. Paleta, fontes, grade, componentes e o fluxo
-de montagem estao em `contracts/estilo-apresentacao.md`.
-Ver ADR-0019.
+O padrao 7 foi extraido do deck do mesmo experimento de desconto, apresentado a
+area de negocio em 30/11/2026. Paleta, fontes, grade, componentes e o fluxo de
+montagem estao em `contracts/estilo-apresentacao.md`. Ver ADR-0019.
 
 ---
 
@@ -657,7 +680,8 @@ e o autor arbitra o resto.
 
 Sao artefatos distintos e nao devem se misturar. O card registra que algo foi
 feito. O ADR registra por que uma alternativa foi escolhida sobre outra, e
-sobrevive ao card. Cards vem automaticamente do DevOps para `knowledge/cards/`.
+sobrevive ao card. Cards vem automaticamente do DevOps para
+`squads/<squad>/knowledge/cards/`.
 ADRs sao escritos por voce. E o unico lugar do repo com escrita manual
 deliberada, e e assim de proposito.
 
@@ -674,5 +698,5 @@ Os testes do portao sao a garantia central do repo. Se `tests/test_gate.py`
 quebrar, pare tudo e conserte antes de qualquer outra coisa.
 
 Eles rodam contra um processo ficticio em `tests/fixtures/settings.yaml`, nao
-contra `config/settings.yaml`. E de proposito: mudanca no processo real da squad
+contra a configuracao real. E de proposito: mudanca no processo real da squad
 nunca pode mascarar uma regressao de seguranca. Ver ADR-0006.

@@ -8,13 +8,17 @@ from typing import Iterator
 import requests
 
 from ..auth import cabecalho_databricks
-from ..config import env, perfil_databricks, settings
+from ..config import (arquivo_da_squad, env, host_databricks, perfil_databricks,
+                      settings)
 
 
 class DatabricksClient:
     def __init__(self, host: str | None = None, token: str | None = None,
                  perfil: str | None = None):
-        self.host = (host or env("DATABRICKS_HOST")).rstrip("/")
+        self.host = (host or host_databricks()).rstrip("/")
+        if not self.host:
+            raise RuntimeError(
+                f"Sem workspace: defina databricks.host em {arquivo_da_squad()}.")
         # O caminho normal e o perfil SSO da CLI; o token so existe para
         # automacao. O token do SSO dura cerca de uma hora, o que cobre uma
         # coleta com folga.
@@ -29,7 +33,7 @@ class DatabricksClient:
             if atual.casefold() != esperado.casefold():
                 raise RuntimeError(
                     f"Databricks autenticado como '{atual or 'desconhecido'}', "
-                    f"mas config/settings.yaml espera '{esperado}'. Refaça o "
+                    f"mas config/usuarios.local.yaml espera '{esperado}'. Refaça o "
                     "login SSO com a conta configurada.")
 
     def _get(self, endpoint: str, **params):

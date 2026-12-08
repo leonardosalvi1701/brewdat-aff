@@ -163,9 +163,9 @@ conclusao especulativa.
   e menor, e nao porque o modelo melhorou."
 
 ## Recortes
-Total e quebra por categoria lado a lado, na ordem fixa BEER, NAB, MATCH.
-Cerveja e a linha que decide, e a leitura comeca por ela quando ela diverge
-do total.
+Total e quebra por categoria lado a lado, em ordem fixa. A leitura comeca pela
+linha que decide quando ela diverge do total. As categorias, a ordem e qual
+delas decide estao em `squads/<squad>/regras.md`.
 
 O recorte que infla o agregado se declara. No exemplar, a AUC do total
 mistura dois grupos que convertem em niveis muito diferentes, e a
@@ -236,8 +236,9 @@ anterior: ela roda sozinha e o download sai do display.
   "prevemos";
 - presente no resultado, passado so no que aconteceu uma vez: "foi
   reajustado com o mesmo codigo";
-- termo canonico de `config/glossario.yaml`. Termo que o notebook define e o
-  glossario nao tem entra na celula de termos, e vira candidato ao glossario;
+- termo canonico de `squads/<squad>/glossario.yaml`. Termo que o notebook
+  define e o glossario nao tem entra na celula de termos, e vira candidato ao
+  glossario;
 - sem travessao em prosa corrida. Virgula, dois pontos ou parenteses.
   Travessao permitido no titulo do notebook e em itemizacao.
 

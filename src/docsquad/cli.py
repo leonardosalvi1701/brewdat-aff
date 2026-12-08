@@ -1,12 +1,12 @@
-"""CLI do docsquad.
+"""CLI do AFF, Agile Fast Forward. O comando e `aff`; `docs` e o nome antigo.
 
 Fluxo tipico de uma sprint:
 
-    docs sprint --meus               # os cards que sao seus, agrupados
-    docs collect                     # snapshot de cards + commits + notebooks
-    docs sprint-review               # rascunho da sua review, a partir do snapshot
-    docs propose comment 2680725 --from-snapshot
-    docs decidir                     # humano: revisa, aprova ou recusa, e aplica
+    aff sprint --meus               # os cards que sao seus, agrupados
+    aff collect                     # snapshot de cards + commits + notebooks
+    aff sprint-review               # rascunho da sua review, a partir do snapshot
+    aff propose comment 2680725 --from-snapshot
+    aff decidir                     # humano: revisa, aprova ou recusa, e aplica
 """
 from __future__ import annotations
 
@@ -24,12 +24,12 @@ from rich.table import Table
 from . import collect as collect_mod
 from . import diagnostico as diag
 from . import sprint_review as review_mod
-from .config import env, path, settings
+from .config import caminho_squad, env, path, settings, squad_ativa, squads
 from .connectors import (DatabricksClient, DevOpsClient, filtrar_por_pessoa,
                          responsavel)
 from .gate import Executor, Proposal, ProposalKind, ProposalStore
 
-app = typer.Typer(help="Documentacao assistida da squad Revenue.", no_args_is_help=True)
+app = typer.Typer(help="AFF, Agile Fast Forward: documentacao assistida para squads.", no_args_is_help=True)
 console = Console()
 store = ProposalStore()
 
@@ -110,7 +110,22 @@ def sprint(iteration: str = typer.Option(None, help="Id da iteracao. Vazio = cor
 
     if vazio and pessoa:
         console.print(f"Nenhum card de '{pessoa}' nesta sprint. "
-                      "Confira o nome com: docs quem-sou-eu")
+                      "Confira o nome com: aff quem-sou-eu")
+
+
+@app.command()
+def squad():
+    """Mostra a squad em uso e a pasta dela. Nao acessa nenhum sistema externo."""
+    try:
+        ativa = squad_ativa()
+    except RuntimeError as exc:
+        console.print(f"[red]{exc}[/]", highlight=False)
+        raise typer.Exit(1)
+    console.print(f"squad: {settings()['squad']['nome']}", highlight=False)
+    console.print(f"pasta: {caminho_squad().relative_to(path())}/", highlight=False)
+    outras = [s for s in squads() if s != ativa]
+    if outras:
+        console.print(f"outras cadastradas: {', '.join(outras)}", highlight=False)
 
 
 @app.command("quem-sou-eu")
@@ -301,7 +316,7 @@ def propose_comment(card_id: int, arquivo: str = typer.Option(
                  payload={"text": texto})
     store.save(p)
     console.print(f"[yellow]Proposta {p.id} criada em pending.[/] "
-                  f"Revise com: docs show {p.id}")
+                  f"Revise com: aff show {p.id}")
 
 
 @propose.command("transition")
@@ -323,7 +338,7 @@ def propose_assign(card_id: int, pessoa: str):
                  payload={"pessoa": pessoa})
     store.save(p)
     console.print(f"[yellow]Proposta {p.id} criada em pending.[/] "
-                  f"Revise com: docs show {p.id}")
+                  f"Revise com: aff show {p.id}")
 
 
 @propose.command("tag")
@@ -343,7 +358,7 @@ def propose_tag(card_id: int, tag: str):
                  payload={"tags": tags_final})
     store.save(p)
     console.print(f"[yellow]Proposta {p.id} criada em pending.[/] "
-                  f"Revise com: docs show {p.id}")
+                  f"Revise com: aff show {p.id}")
 
 
 @propose.command("notebook")
@@ -411,7 +426,7 @@ def _exigir_humano(comando: str) -> None:
     burlar consegue simular um terminal. O portao continua sendo o Executor.
     """
     if not _interativo():
-        console.print(f"[red]`docs {comando}` so roda num terminal interativo.[/] "
+        console.print(f"[red]`aff {comando}` so roda num terminal interativo.[/] "
                       "Aprovar e decisao humana: rode voce mesmo, num terminal seu.")
         raise typer.Exit(1)
 
@@ -422,7 +437,7 @@ def _recusar_sem_pessoa(comando: str) -> None:
     Ali a janela de permissao nao existe, entao decidir proposta nao roda.
     """
     if any(os.getenv(v) for v in ("CI", "GITHUB_ACTIONS")):
-        console.print(f"[red]`docs {comando}` nao roda em CI.[/] Decidir proposta "
+        console.print(f"[red]`aff {comando}` nao roda em CI.[/] Decidir proposta "
                       "exige uma pessoa aprovando na janela de permissao. Ver ADR-0015.")
         raise typer.Exit(1)
 
@@ -499,7 +514,7 @@ def decidir(como: str = typer.Option(None, "--como",
     if resposta.strip().lower() in ("s", "sim"):
         _aplicar(aprovadas)
     else:
-        console.print("Ficam em proposals/approved/. Aplique depois com: docs apply --all")
+        console.print("Ficam em proposals/approved/. Aplique depois com: aff apply --all")
 
 
 @app.command()
@@ -525,7 +540,7 @@ def approve(pid: str,
     if aplicar:
         _aplicar([p])
     else:
-        console.print(f"Aplique com: docs apply --id {p.id}")
+        console.print(f"Aplique com: aff apply --id {p.id}")
 
 
 @app.command()
@@ -602,10 +617,15 @@ def config_check():
     A saida e feita para ser colada inteira num pedido de ajuda. Sai com
     codigo 1 se algum item falhar.
     """
-    cfg = settings()
+    try:
+        cfg = settings()
+    except RuntimeError as exc:
+        console.print(f"{ESTILO[diag.FALHA]} [bold]squad[/]: {exc}", highlight=False)
+        raise typer.Exit(1)
     console.print(Panel(json.dumps(cfg["gate"], indent=2), title="Politica do portao"))
 
-    achados = (diag.checar_repo() + diag.checar_env_file()
+    achados = (diag.checar_squad(cfg) + diag.checar_repo() + diag.checar_env_file()
+               + diag.checar_usuarios(cfg)
                + diag.checar_identidades_locais(cfg)
                + diag.checar_identidade_github(cfg))
     try:

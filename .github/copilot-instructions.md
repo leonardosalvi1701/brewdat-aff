@@ -2,7 +2,7 @@
 
 <!-- Fonte: agent_instructions/. Alterar la, depois rodar o script. -->
 
-# brewdat-revenue-docs
+# AFF, Agile Fast Forward
 
 Contrato de trabalho neste repositório. Vale para qualquer agente de IA, seja
 qual for a ferramenta. Ler antes de qualquer alteração.
@@ -15,12 +15,23 @@ editam à mão. Particularidades de cada ferramenta ficam em
 
 ## O que este repositório é
 
-Documentação assistida da squad Revenue. Conecta Azure DevOps, GitHub e
-Databricks para ajudar o time a documentar o que foi feito em outros ambientes,
-sempre sob validação humana explícita.
+Documentação assistida para squads. Conecta Azure DevOps, GitHub e Databricks
+para ajudar o time a documentar o que foi feito em outros ambientes, sempre sob
+validação humana explícita.
 
 Não contém modelagem. A modelagem vive em outro repositório, e a ligação entre
 os dois se faz por referência, nunca por cópia de código.
+
+## De qual squad você está falando
+
+A ferramenta é comum, e o que é de cada squad mora em `squads/<squad>/`:
+processo, glossário, regras, rubrica, decisões de negócio e corpus. Rodar
+`aff squad` antes de ler ou escrever qualquer coisa de squad: ele diz qual está
+em uso, e é essa que substitui `<squad>` em todo caminho deste repositório.
+
+Ler sempre `squads/<squad>/regras.md`: é o que a squad soma aos padrões comuns,
+e vale sobre eles quando for mais específico. Não usar regra, termo ou número
+de outra squad, salvo pedido explícito. Ver ADR-0022.
 
 
 Na escrita, a separação depende da janela de permissão da ferramenta, gerada
@@ -36,29 +47,29 @@ passa por proposta. "Comenta isso no card", "muda pra Waiting-Development",
 "atribui a mim", "põe a tag X" são todos pedido de escrita, qualquer que seja
 o verbo usado. Nesses casos, sempre:
 
-1. gerar a proposta com `docs propose ...`, nunca pular direto pra explicar;
-2. rodar `docs show <id>`, para o conteúdo exato que vai ser publicado
+1. gerar a proposta com `aff propose ...`, nunca pular direto pra explicar;
+2. rodar `aff show <id>`, para o conteúdo exato que vai ser publicado
    aparecer na conversa. É o que a pessoa confere antes de aprovar;
 3. se ela pediu para publicar, e não só para rascunhar, pedir
-   `docs approve <id> --aplicar`, um comando por proposta. Avisar antes que a
+   `aff approve <id> --aplicar`, um comando por proposta. Avisar antes que a
    ferramenta vai perguntar, e que aprovar ali publica o que o `show`
    mostrou;
 4. se ela recusar na janela, ou pedir ajuste, não tentar de novo: ajustar e
-   gerar proposta nova, ou recusar a antiga com `docs reject` se ela pedir;
+   gerar proposta nova, ou recusar a antiga com `aff reject` se ela pedir;
 5. se ela só pediu rascunho, parar na proposta e dizer que ela aprova quando
    quiser, pedindo aqui no chat;
-6. se ela pedir para revisar as pendentes, listar com `docs review`, e seguir
-   uma por vez: `docs show <id>`, esperar a resposta dela, e só então
-   `docs approve <id> --aplicar` ou `docs reject <id> --reason "..."`.
+6. se ela pedir para revisar as pendentes, listar com `aff review`, e seguir
+   uma por vez: `aff show <id>`, esperar a resposta dela, e só então
+   `aff approve <id> --aplicar` ou `aff reject <id> --reason "..."`.
 
 Isso vale pra toda proposta, não só card: comentário, transição, atribuição,
 tag, criação de card e escrita de notebook seguem o mesmo aviso.
 
 A aprovação acontece dentro da conversa, na janela de permissão da
-ferramenta, e não no terminal. Não sugerir `docs decidir` nem pedir para a
+ferramenta, e não no terminal. Não sugerir `aff decidir` nem pedir para a
 pessoa rodar comando num terminal dela. Se a janela não aparecer, ou o
 `approve` falhar por falta de aprovação na ferramenta, parar e avisar o que
-está desligado, conforme `agent_instructions/ferramentas/`. `docs decidir`
+está desligado, conforme `agent_instructions/ferramentas/`. `aff decidir`
 existe só como contingência para esse caso, e quem decide usá-la é a pessoa.
 Ver ADR-0015.
 
@@ -66,19 +77,22 @@ Ver ADR-0015.
 
 Você pode editar livremente:
 
-- `decisions/`, os ADRs;
-- `knowledge/dossies/`, o corpus de referência;
-- `knowledge/sprint-reviews/`, as reviews já apresentadas, que são o exemplar
-  do padrão de escrita;
-- `review-log/`, transcrição de revisão humana;
+- `decisions/`, os ADRs da ferramenta, e `squads/<squad>/decisions/`, os de
+  negócio da squad;
+- `squads/<squad>/knowledge/dossies/`, o corpus de referência;
+- `squads/<squad>/knowledge/sprint-reviews/`, as reviews já apresentadas, que
+  são o exemplar do padrão de escrita;
+- `squads/<squad>/review-log/`, transcrição de revisão humana;
 - `outputs/`, rascunhos de documento;
-- `proposals/pending/`, via `docs propose`.
+- `proposals/pending/`, via `aff propose`.
 
 Você não edita sem pedido explícito:
 
 - `src/docsquad/gate/`, o núcleo de segurança;
 - `tests/test_gate.py` e `tests/fixtures/`, a garantia desse núcleo;
-- `config/settings.yaml`, que descreve o processo real da squad;
+- `config/settings.yaml`, comum a todas as squads, e
+  `squads/<squad>/settings.yaml`, que descreve o processo real da squad;
+- pasta em `squads/` que não seja a da squad em uso;
 - `proposals/approved/`, `rejected/` e `applied/`, que são decisão humana;
 - `agent_instructions/aprovacao.yaml` e `scripts/hooks/`, que definem quando
   a ferramenta pergunta antes de decidir proposta.
@@ -117,17 +131,18 @@ padrão, então é preciso omiti-los ativamente ao montar a mensagem.
 
 ## Vocabulário
 
-`config/glossario.yaml` é canônico. Um conceito, um termo. Não introduzir
-sinônimo, nem em texto gerado, nem em nome de variável.
+`squads/<squad>/glossario.yaml` é canônico. Um conceito, um termo. Não
+introduzir sinônimo, nem em texto gerado, nem em nome de variável.
 
 ## A sprint review
 
 A review é o documento que a squad apresenta no encerramento da sprint, e o
-padrão dela não é invenção deste repo: está em `knowledge/sprint-reviews/`,
-que guarda as reviews já apresentadas. `templates/sprint-review.md` reproduz
-esse padrão, e `contracts/estilo-sprint-review.md` descreve a voz.
+padrão dela não é invenção deste repo: está em
+`squads/<squad>/knowledge/sprint-reviews/`, que guarda as reviews já
+apresentadas. `templates/sprint-review.md` reproduz esse padrão, e
+`contracts/estilo-sprint-review.md` descreve a voz.
 
-O fluxo é `docs collect`, depois `docs sprint-review`, que gera em `outputs/`
+O fluxo é `aff collect`, depois `aff sprint-review`, que gera em `outputs/`
 um rascunho com a estrutura e os cards da pessoa, e nada mais. A prosa é de
 quem viveu a sprint, ou do papel `escritor-sprint-review` a partir da
 transcrição dela.
@@ -143,9 +158,9 @@ visível, porque a lacuna alguém preenche.
 tarefas. `templates/card-comment.md` define o comentário de atualização, e
 `contracts/estilo-card.md` descreve a voz dos dois.
 
-O padrão foi extraído dos cards reais da S3-Q3-26, e não desenhado. Ao alterá-lo,
-conferir contra o snapshot em `knowledge/cards/` antes de assumir que o
-contrato está certo. Ver ADR-0010.
+O padrão foi extraído dos cards reais da Revenue na S3-Q3-26, e não desenhado.
+Ao alterá-lo, conferir contra o snapshot em `squads/<squad>/knowledge/cards/`
+antes de assumir que o contrato está certo. Ver ADR-0010.
 
 O DoD tem quatro blocos e se escolhe um, pela natureza do trabalho. O card só
 vai para `Done` com o bloco marcado e o QA registrado em comentário.
@@ -154,8 +169,8 @@ vai para `Done` com o bloco marcado e o QA registrado em comentário.
 
 O card registra que algo foi feito. O ADR registra por que uma alternativa foi
 escolhida sobre outra, e sobrevive ao card. Cards vêm automaticamente do DevOps
-para `knowledge/cards/`. ADRs são escritos à mão, e é o único lugar do repo com
-escrita manual deliberada.
+para `squads/<squad>/knowledge/cards/`. ADRs são escritos à mão, e é o único
+lugar do repo com escrita manual deliberada.
 
 ## Os papéis de agente
 
@@ -169,13 +184,16 @@ ler o arquivo inteiro e seguir a rubrica correspondente em
 - `revisor-negocio.md`: otimiza compreensão, com `rubrica-negocio.yaml`;
 - `revisor-tecnico.md`: otimiza lastro, com `rubrica-tecnico.yaml`.
 
+Os dois revisores somam as métricas de `squads/<squad>/rubrica.yaml`.
+
 As duas rubricas se opõem de propósito em pontos concretos. O sistema não
 resolve esse conflito sozinho, e nem deveria. O autor arbitra.
 
 ## Estilo de texto gerado
 
 - português do Brasil;
-- o template manda: `templates/` define os oito padrões de documento, e
+- o template manda: `templates/` define os sete padrões de documento
+  comuns, `squads/<squad>/templates/` os que só a squad usa, e
   `contracts/` define o estilo de cada um que já tem contrato escrito, hoje
   card e comentário de card, sprint review, notebook e apresentação;
 - documentação de notebook mora no próprio notebook, em células markdown, e
@@ -207,7 +225,7 @@ Remover antes de commitar, conforme o contrato.
 ## Aprovacao
 `.github/hooks/aprovacao-humana.json`, gerado, chama
 `scripts/hooks/exigir_aprovacao.py` antes de cada ferramenta. Quando a
-chamada roda `docs approve`, `apply`, `reject` ou `decidir`, o hook responde
+chamada roda `aff approve`, `apply`, `reject` ou `decidir`, o hook responde
 `ask` e o Copilot pergunta antes de executar. O mesmo arquivo vale para o
 Copilot CLI e para o modo agente do VS Code.
 
@@ -215,12 +233,12 @@ O que precisa estar ligado:
 
 - no VS Code, a pasta marcada como confiavel (Workspace Trust) e os hooks
   ligados (`chat.useHooks`, ligado por padrao). A organizacao pode desligar
-  hooks; nesse caso o agente avisa, e `docs decidir` fica como contingencia,
+  hooks; nesse caso o agente avisa, e `aff decidir` fica como contingencia,
   por decisao da pessoa;
 - nao usar os niveis "Allow all" ou "Autopilot" neste repo, nem
   `--allow-all-tools` no CLI: a documentacao nao garante que eles respeitem
   o `ask`.
 
 No agente de nuvem do Copilot nao ha ninguem para clicar: o hook vira recusa,
-e o proprio `docs` recusa decidir proposta quando `CI` ou `GITHUB_ACTIONS`
+e o proprio `aff` recusa decidir proposta quando `CI` ou `GITHUB_ACTIONS`
 esta definido.

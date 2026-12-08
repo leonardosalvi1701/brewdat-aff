@@ -1,4 +1,4 @@
-"""Diagnostico do `docs config-check`.
+"""Diagnostico do `aff config-check`.
 
 Sem rede. Cada teste e um dos casos que travaram alguem da squad em
 08/10/2026, e o que se confere e que o diagnostico aponta a causa, e nao o
@@ -88,11 +88,11 @@ def test_terminal_vale_com_env_em_branco(tmp_path, monkeypatch):
 
 # ---------- caminho de escrita ----------
 
-PREFIXOS = ["/Workspace/Users/{usuario}/revenue-docs/escritos"]
+PREFIXOS = ["/Workspace/Users/{usuario}/aff/escritos"]
 
 
 def test_caminho_dentro_do_prefixo_passa():
-    alvo = "/Workspace/Users/a@b.com/revenue-docs/escritos/nb"
+    alvo = "/Workspace/Users/a@b.com/aff/escritos/nb"
     assert diag.checar_caminho_escrita(alvo, PREFIXOS) is None
 
 
@@ -100,14 +100,14 @@ def test_caminho_fora_do_prefixo_sugere_o_certo():
     alvo = "/Workspace/Users/brmin197195@ab-inbev.com/Volume Limit/00_Features_PDV_documentacao"
     erro = diag.checar_caminho_escrita(alvo, PREFIXOS)
     assert "fora dos prefixos" in erro
-    assert ("/Workspace/Users/brmin197195@ab-inbev.com/revenue-docs/escritos/"
+    assert ("/Workspace/Users/brmin197195@ab-inbev.com/aff/escritos/"
             "00_Features_PDV_documentacao") in erro
 
 
 def test_prefixo_nao_libera_irmao_nem_escapa_com_ponto_ponto():
     assert diag.checar_caminho_escrita(
-        "/Workspace/Users/a/revenue-docs/escritos-outro/nb", PREFIXOS) is not None
+        "/Workspace/Users/a/aff/escritos-outro/nb", PREFIXOS) is not None
     assert diag.checar_caminho_escrita(
-        "/Workspace/Users/a/revenue-docs/escritos/../../nb", PREFIXOS) is not None
+        "/Workspace/Users/a/aff/escritos/../../nb", PREFIXOS) is not None
     assert diag.checar_caminho_escrita(
-        "/Workspace/Users/a/x/revenue-docs/escritos/nb", PREFIXOS) is not None
+        "/Workspace/Users/a/x/aff/escritos/nb", PREFIXOS) is not None

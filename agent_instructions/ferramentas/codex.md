@@ -17,8 +17,8 @@ do mesmo jeito: nenhuma linha de coautoria de IA na mensagem.
 
 ## Aprovacao
 `.codex/rules/docsquad.rules`, gerado, tem `prefix_rule` com
-`decision = "prompt"` para `docs approve`, `apply`, `reject` e `decidir`, em
-cada forma de chamar o `docs`. O Codex para e pergunta antes de cada um.
+`decision = "prompt"` para `aff approve`, `apply`, `reject` e `decidir`, em
+cada forma de chamar o `aff`. O Codex para e pergunta antes de cada um.
 
 Duas condicoes, sem as quais a pergunta nao acontece:
 
@@ -27,4 +27,4 @@ Duas condicoes, sem as quais a pergunta nao acontece:
 - nao rodar com aprovacao desligada (`--yolo`, ou `approval_policy = "never"`).
   Nesses modos, comando com `prompt` e recusado, e nao executado: o
   `approve` falha. O agente para e avisa, e a pessoa religa a aprovacao;
-  `docs decidir` e so contingencia, por decisao dela.
+  `aff decidir` e so contingencia, por decisao dela.

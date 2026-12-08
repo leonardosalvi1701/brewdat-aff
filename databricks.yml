@@ -1,9 +1,9 @@
-# This is a Declarative Automation Bundle definition for brewdat-revenue-docs.
+# This is a Declarative Automation Bundle definition for brewdat-aff.
 # The Databricks extension requires databricks.yml configuration file.
 # See https://docs.databricks.com/dev-tools/bundles/index.html for documentation.
 
 bundle:
-  name: brewdat-revenue-docs
+  name: brewdat-aff
 
 targets:
   dev:

@@ -204,13 +204,13 @@ matplotlib.rcParams.update({
 - a historia anda em tres tempos: o que aconteceu, o que mudamos, o que o
   negocio decide. O ultimo slide termina numa escolha ou num proximo passo
   com dono, nunca num resumo;
-- cerveja primeiro. Quando o slide mostra um recorte so, o rotulo diz qual;
-- ROI sempre com o nome de qual dos tres, conforme ADR-0016;
+- o recorte que decide vem primeiro, conforme `squads/<squad>/regras.md`. Quando
+  o slide mostra um recorte so, o rotulo diz qual;
+- metrica com mais de uma definicao na squad sempre com o nome completo;
 - dois numeros que parecem a mesma coisa e nao sao (o faturamento a mais pela
   regua de cenario e o uplift medido, por exemplo) se explicam na nota de
   fonte do slide em que aparecem, e de novo nas notas do apresentador;
-- termos de `config/glossario.yaml`: grupo de tratamento e grupo de
-  controle, nunca braco;
+- termos de `squads/<squad>/glossario.yaml`, sem sinonimo;
 - numero em formato brasileiro, data em dd/mm/aaaa;
 - sem travessao em prosa. Virgula, dois pontos ou parenteses.
 
@@ -245,5 +245,5 @@ cacar caixa.
 
 ## Fonte do conteudo
 O notebook de figuras, com as saidas do run que o deck cita, e o paper de
-resultado quando ha um (`templates/paper-resultado-experimento.md`). O deck
+resultado quando ha um. O deck
 nao traz numero que nao esteja num dos dois.

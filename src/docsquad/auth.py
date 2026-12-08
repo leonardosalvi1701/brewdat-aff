@@ -24,7 +24,7 @@ import shutil
 import subprocess
 from pathlib import Path
 
-from .config import settings
+from .config import arquivo_da_squad, host_databricks, settings
 
 # Id de recurso do Azure DevOps no Entra ID. E publico e igual em qualquer
 # tenant, e nao um identificador da Ambev.
@@ -33,7 +33,7 @@ RECURSO_DEVOPS = "499b84ac-1321-427f-aa17-267ca6975798"
 INSTRUCAO = (
     "Autentique com uma das duas opcoes:\n"
     "  1. rode scripts/preparar_ambiente.sh; ele usa usuarios.azure de "
-    "config/settings.yaml para conferir a conta apos o login interativo\n"
+    "config/usuarios.local.yaml para conferir a conta apos o login interativo\n"
     "  2. preencha AZDO_PAT no .env, com permissao de leitura de Work Items"
 )
 
@@ -62,7 +62,7 @@ def token_entra(timeout: int = 60) -> str:
         if atual.casefold() != esperado.casefold():
             raise SemCredencial(
                 f"Azure autenticado como '{atual or 'desconhecido'}', mas "
-                f"config/settings.yaml espera '{esperado}'. Rode "
+                f"config/usuarios.local.yaml espera '{esperado}'. Rode "
                 "scripts/preparar_ambiente.sh e escolha a conta configurada.")
 
     try:
@@ -214,7 +214,7 @@ def cli_databricks() -> str:
 
 
 def _comando_login(perfil: str, host: str | None) -> str:
-    host = host or os.getenv("DATABRICKS_HOST") or "<DATABRICKS_HOST>"
+    host = host or host_databricks() or "<DATABRICKS_HOST>"
     return f"databricks auth login --host {host} --profile {perfil}"
 
 
@@ -231,15 +231,15 @@ def checar_perfil(perfil: str) -> None:
         raise SemCredencial(
             f"O perfil `{perfil}` nao existe em {arquivo_databrickscfg()}. "
             f"Perfis existentes: {existentes}.\n"
-            "Confira databricks.perfil em config/settings.yaml, ou crie o perfil:\n"
+            f"Confira databricks.perfil em {arquivo_da_squad()}, ou crie o perfil:\n"
             f"  {_comando_login(perfil, None)}")
     tipo = perfis[perfil]["tipo"]
     if tipo not in TIPOS_SSO:
         raise SemCredencial(
-            f"O perfil `{perfil}` usa auth_type={tipo}, e o docs precisa de "
+            f"O perfil `{perfil}` usa auth_type={tipo}, e o aff precisa de "
             "perfil de login SSO (auth_type=databricks-cli). Ele autentica a "
-            "CLI, mas nao deixa token para o docs ler.\n"
-            "Altere databricks.perfil em config/settings.yaml para um nome de "
+            "CLI, mas nao deixa token para o aff ler.\n"
+            f"Altere databricks.perfil em {arquivo_da_squad()} para um nome de "
             "perfil SSO e rode scripts/preparar_ambiente.sh.")
 
 
@@ -283,5 +283,5 @@ def cabecalho_databricks(token: str | None, perfil: str | None) -> tuple[dict, s
         return ({"Authorization": f"Bearer {token_databricks(perfil)}"},
                 f"SSO (perfil {perfil})")
     raise SemCredencial(
-        "databricks.perfil nao esta definido em config/settings.yaml.\n"
+        f"databricks.perfil nao esta definido em {arquivo_da_squad()}.\n"
         + instrucao_databricks())

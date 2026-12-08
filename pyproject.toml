@@ -1,7 +1,7 @@
 [project]
 name = "docsquad"
 version = "0.1.0"
-description = "Documentacao assistida da squad Revenue: DevOps, GitHub e Databricks sob portao de validacao humana"
+description = "AFF (Agile Fast Forward), documentacao assistida para squads: DevOps, GitHub e Databricks sob portao de validacao humana"
 requires-python = "==3.12.*"
 dependencies = [
     "requests>=2.31",
@@ -12,6 +12,8 @@ dependencies = [
 ]
 
 [project.scripts]
+aff = "docsquad.cli:app"
+# nome antigo, mantido na transicao. Ao remover, tirar tambem de aprovacao.yaml
 docs = "docsquad.cli:app"
 
 [build-system]

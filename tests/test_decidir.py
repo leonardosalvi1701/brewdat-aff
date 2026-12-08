@@ -1,4 +1,4 @@
-"""`docs decidir`: o fluxo de aprovacao interativo.
+"""`aff decidir`: o fluxo de aprovacao interativo.
 
 Sem rede e sem Executor de verdade. O que se testa e a decisao de cada
 proposta, quem fica registrado como aprovador, e que nada e aplicado sem a
@@ -56,7 +56,7 @@ def test_sem_confirmacao_final_nada_e_aplicado(ambiente):
     r = runner.invoke(cli.app, ["decidir"], input="a\na\na\nn\n")
     assert r.exit_code == 0, r.output
     assert len(store.list("approved")) == 3 and not aplicadas
-    assert "docs apply --all" in r.output
+    assert "aff apply --all" in r.output
 
 
 def test_recusa_exige_motivo(ambiente):

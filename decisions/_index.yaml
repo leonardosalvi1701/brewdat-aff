@@ -1,42 +1,9 @@
-# Indice de decisoes. O revisor tecnico cruza contra este arquivo.
+# Indice das decisoes da ferramenta, que valem para todas as squads. As decisoes
+# de negocio de cada squad tem indice proprio em squads/<squad>/decisions/. O
+# revisor tecnico cruza contra os dois.
 # status: vigente | superseded | proposta
 
 decisoes:
-  - id: ADR-0001
-    titulo: "Grao colapsado por menu"
-    status: vigente
-    projeto: desconto-qmin
-    data: 2026-07-15
-    arquivo: ADR-0001-grao-menu.md
-
-  - id: ADR-0002
-    titulo: "desconto_entrada como variavel de tratamento"
-    status: vigente
-    projeto: desconto-qmin
-    data: 2026-07-15
-    arquivo: ADR-0002-desconto-entrada-tratamento.md
-
-  - id: ADR-0003
-    titulo: "Calibracao de gamma na base geral, nao na experimental"
-    status: vigente
-    projeto: desconto-qmin
-    data: 2026-07-29
-    arquivo: ADR-0003-calibracao-gamma.md
-
-  - id: ADR-0004
-    titulo: "nr_visitas_representante permanece na base e fora do modelo"
-    status: vigente
-    projeto: desconto-qmin
-    data: 2026-08-05
-    arquivo: ADR-0004-visitas-representante.md
-
-  - id: ADR-0005
-    titulo: "Enquadramento da comparacao com o Summer"
-    status: vigente
-    projeto: desconto-qmin
-    data: 2026-08-11
-    arquivo: ADR-0005-enquadramento-summer.md
-
   - id: ADR-0006
     titulo: "Politica do portao no processo real, testes num processo ficticio"
     status: vigente
@@ -108,20 +75,6 @@ decisoes:
     data: 2026-10-09
     arquivo: ADR-0015-aprovacao-pela-janela-de-permissao.md
 
-  - id: ADR-0016
-    titulo: "Regua de leitura de experimento de desconto com tres ROIs nomeados"
-    status: vigente
-    projeto: desconto-qmin
-    data: 2026-11-09
-    arquivo: ADR-0016-regua-de-leitura-de-experimento.md
-
-  - id: ADR-0017
-    titulo: "Licoes de desenho para o proximo experimento de desconto"
-    status: proposta
-    projeto: desconto-qmin
-    data: 2026-11-09
-    arquivo: ADR-0017-desenho-do-proximo-experimento-de-desconto.md
-
   - id: ADR-0018
     titulo: "Validacao, titulo com tema e conferencia de sprint no padrao de card"
     status: proposta
@@ -149,3 +102,10 @@ decisoes:
     projeto: docsquad
     data: 2026-12-02
     arquivo: ADR-0021-metricas-da-sprint-review.md
+
+  - id: ADR-0022
+    titulo: "AFF: ferramenta comum, com o que e de cada squad em squads/"
+    status: proposta
+    projeto: docsquad
+    data: 2026-12-07
+    arquivo: ADR-0022-aff-ferramenta-comum-e-squads.md

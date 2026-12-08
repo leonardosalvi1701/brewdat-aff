@@ -1,11 +1,14 @@
 .env
+config/usuarios.local.yaml
 .venv/
 __pycache__/
 *.pyc
-knowledge/cards/*.json
-knowledge/commits/*.json
-knowledge/notebooks/*
-!knowledge/**/.gitkeep
+squads/*/knowledge/cards/*.json
+squads/*/knowledge/commits/*.json
+squads/*/knowledge/notebooks/*
+!squads/*/knowledge/**/.gitkeep
+# snapshots locais de antes do ADR-0022, quando knowledge/ ficava na raiz
+/knowledge/
 proposals/applied/*.json
 proposals/approved/*.json
 proposals/pending/*.json

@@ -1,6 +1,6 @@
 """Coleta unificada: junta sprint, commits e notebooks num unico snapshot.
 
-Esse snapshot e o insumo de todos os agentes. Ele e salvo em knowledge/ para
+Esse snapshot e o insumo de todos os agentes. Ele e salvo no knowledge/ da squad para
 que a geracao de documento seja reproduzivel: o mesmo snapshot gera o mesmo
 texto, e da para auditar depois de onde cada afirmacao veio.
 """
@@ -11,7 +11,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 from . import evidencias
-from .config import path, settings
+from .config import caminho_squad, path, settings, squad_ativa
 from .connectors import (DatabricksClient, DevOpsClient, GitHubClient,
                          frente, responsavel)
 
@@ -116,8 +116,19 @@ def snapshot(janela_dias: int | None = None, com_databricks: bool = True,
     }
 
 
+def _mais_recente(candidatos: list[Path]) -> Path:
+    """O ultimo coletado, pela data no fim do nome e, no mesmo dia, pela hora.
+
+    A ordem do nome inteiro nao serve: ela compara a sprint antes da data, e
+    S5-Q3-26 ficaria na frente de S4-Q4-26.
+    """
+    dia = max(p.stem[-10:] for p in candidatos)
+    return max((p for p in candidatos if p.stem[-10:] == dia),
+               key=lambda p: json.loads(p.read_text(encoding="utf-8"))["gerado_em"])
+
+
 def carregar(caminho: str | None = None) -> dict:
-    """Le um snapshot salvo. Sem caminho, o mais recente de knowledge/cards/.
+    """Le um snapshot salvo. Sem caminho, o mais recente da squad.
 
     A sprint review se escreve a partir de um snapshot nomeado, e nao de uma
     consulta nova ao DevOps: duas pessoas escrevendo a review da mesma sprint
@@ -127,11 +138,12 @@ def carregar(caminho: str | None = None) -> dict:
     if caminho:
         alvo = Path(caminho)
     else:
-        candidatos = sorted(path("knowledge", "cards").glob("snapshot-*.json"))
+        candidatos = list(caminho_squad("knowledge", "cards").glob("snapshot-*.json"))
         if not candidatos:
             raise FileNotFoundError(
-                "Nenhum snapshot em knowledge/cards/. Rode antes: docs collect")
-        alvo = candidatos[-1]
+                f"Nenhum snapshot em squads/{squad_ativa()}/knowledge/cards/. "
+                "Rode antes: aff collect")
+        alvo = _mais_recente(candidatos)
     snap = json.loads(alvo.read_text(encoding="utf-8"))
     # relativo a raiz do repo: o caminho vai para o frontmatter do rascunho, e
     # um caminho absoluto ali vaza o home de quem gerou e nao serve para mais
@@ -191,7 +203,8 @@ def gravar_kpis(caminho: str | None) -> tuple[str, dict]:
 def save(snap: dict) -> str:
     nome = f"snapshot-{snap.get('sprint', 'sprint')}-{snap['gerado_em'][:10]}.json"
     nome = nome.replace("/", "-").replace(" ", "_")
-    destino = path("knowledge", "cards", nome)
+    destino = caminho_squad("knowledge", "cards", nome)
+    destino.parent.mkdir(parents=True, exist_ok=True)
     destino.write_text(json.dumps(snap, ensure_ascii=False, indent=2, default=str),
                        encoding="utf-8")
     return str(destino)

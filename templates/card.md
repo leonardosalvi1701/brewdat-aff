@@ -3,10 +3,11 @@ tipo: card
 aplica_a: [Analysis Activity, Business Story, Technical Story, Bug, Action]
 ---
 
-# Padrao de card da squad Revenue
+# Padrao de card
 
 Cola no corpo do work item. As quatro secoes abaixo sao a Descricao, o DoR, o
-DoD e a lista de tarefas. Extraido dos cards reais da S3-Q3-26; ver ADR-0010.
+DoD e a lista de tarefas. Extraido dos cards reais da squad Revenue na
+S3-Q3-26; ver ADR-0010.
 
 ---
 
@@ -130,5 +131,4 @@ Conferir no card, e nao so no corpo:
   configurada no time;
 - **tag do tema**, igual a dos cards da mesma frente (por exemplo
   `Otimizacao`). Ver ADR-0013;
-- **esforco** na escala da squad: 1 ponto = 1 turno = meio dia, 2 pontos por
-  dia util.
+- **esforco** na escala da squad, em `squads/<squad>/regras.md`.

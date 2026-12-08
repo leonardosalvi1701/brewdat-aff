@@ -2,7 +2,7 @@
 tipo: sprint-review
 sprint:
 periodo:
-squad: Revenue
+squad:
 autor:
 data:
 snapshot:
@@ -43,8 +43,8 @@ da squad.
 
 ## 4. Atividades desenvolvidas
 Uma subsecao por frente de trabalho, nao por card. A frente e o produto ou a
-solucao, e e ela que o leitor reconhece: Modelo de Volume, Promo Removal,
-Otimizador de Cobertura. Dentro da frente, um bloco por atividade, com titulo
+solucao, e e ela que o leitor reconhece. As frentes da squad estao em
+`squads/<squad>/regras.md`. Dentro da frente, um bloco por atividade, com titulo
 que diga o que foi feito. Produtos parecidos e etapas diferentes da
 produtizacao (por exemplo, features/treino e predict/serving) nao devem ser
 fundidos quando tiverem resultados ou bloqueios distintos. Agrupe os cards na

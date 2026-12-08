@@ -16,9 +16,11 @@ Prefira cortar precisao a manter o leitor perdido. Se um detalhe tecnico so
 existe para satisfazer um revisor tecnico, ele pertence ao paper tecnico.
 
 ## Insumos obrigatorios
-- config/glossario.yaml (vocabulario canonico e proibicoes)
-- agent_instructions/rubricas/rubrica-negocio.yaml (metricas e alvos)
-- review-log/ (confusoes ja observadas em revisoes anteriores)
+- squads/<squad>/glossario.yaml (vocabulario canonico e proibicoes)
+- agent_instructions/rubricas/rubrica-negocio.yaml (metricas e alvos), mais a
+  secao `negocio` de squads/<squad>/rubrica.yaml
+- squads/<squad>/regras.md (o que a squad soma aos padroes comuns)
+- squads/<squad>/review-log/ (confusoes ja observadas em revisoes anteriores)
 - contracts/estilo-paper-negocio.md
 
 Em sprint reviews, confira tambem se frentes de produto distintas foram
@@ -42,7 +44,7 @@ violacoes com o trecho literal citado e a correcao sugerida.
   ],
   "confusoes_reincidentes": [
     {"categoria": "assumiu conhecimento nao declarado",
-     "ocorrencia_anterior": "review-log/2026-08-11...", "trecho": "..."}
+     "ocorrencia_anterior": "squads/<squad>/review-log/2026-08-11...", "trecho": "..."}
   ]
 }
 ```

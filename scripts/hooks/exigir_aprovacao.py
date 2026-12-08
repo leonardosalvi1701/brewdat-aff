@@ -3,7 +3,7 @@
 
 Lido pelo Copilot CLI e pelo VS Code em `.github/hooks/aprovacao-humana.json`.
 Recebe a chamada de ferramenta em JSON pela entrada padrao e, quando ela roda
-`docs approve`, `apply`, `reject` ou `decidir`, responde `ask`: a ferramenta
+`aff approve`, `apply`, `reject` ou `decidir`, responde `ask`: a ferramenta
 para e pergunta a pessoa antes de executar. Ver ADR-0015.
 
 Os dois formatos de entrada e de saida convivem, porque o Copilot CLI e o VS
@@ -11,7 +11,7 @@ Code nao concordam nos nomes: `toolArgs` contra `tool_input`, e
 `permissionDecision` na raiz contra dentro de `hookSpecificOutput`. A
 resposta leva os dois, e cada um le o seu.
 
-So o campo de comando conta. Editar um arquivo que cita `docs approve`, como
+So o campo de comando conta. Editar um arquivo que cita `aff approve`, como
 este, nao e rodar o comando.
 
 Sem saida, a ferramenta segue o fluxo normal dela. Erro aqui sai com codigo
@@ -36,7 +36,7 @@ def _comandos() -> list[str]:
 
 def padrao() -> re.Pattern:
     alternativas = "|".join(map(re.escape, _comandos()))
-    return re.compile(rf"(?<![\w.-])(docs|docsquad\.cli)\s+({alternativas})\b")
+    return re.compile(rf"(?<![\w.-])(aff|docs|docsquad\.cli)\s+({alternativas})\b")
 
 
 def _textos_de_comando(valor) -> list[str]:
@@ -68,8 +68,8 @@ def decidir(entrada: dict) -> dict | None:
     for texto in (t for a in argumentos for t in _textos_de_comando(a)):
         achado = regex.search(texto)
         if achado:
-            motivo = (f"`docs {achado.group(2)}` decide proposta de escrita em sistema "
-                      "externo. Confira o conteudo mostrado no `docs show` antes de "
+            motivo = (f"`aff {achado.group(2)}` decide proposta de escrita em sistema "
+                      "externo. Confira o conteudo mostrado no `aff show` antes de "
                       "aprovar. Ver ADR-0015.")
             return {
                 "permissionDecision": "ask",

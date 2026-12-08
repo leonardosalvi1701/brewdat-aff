@@ -8,7 +8,7 @@ data:                       # data da apresentacao
 data_de_leitura:            # data fixa dos numeros do deck
 notebook_de_figuras:        # caminho no workspace do notebook publicado executado
 paper:                      # paper de resultado de origem, quando houver
-adrs_relacionadas: [ADR-0016, ADR-0019]
+adrs_relacionadas: [ADR-0019]
 ---
 
 <!--

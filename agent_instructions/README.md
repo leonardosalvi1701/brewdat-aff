@@ -9,7 +9,7 @@ solta na raiz.
 |---|---|
 | `contrato.md` | o contrato de trabalho. Vale para qualquer agente |
 | `papeis/*.md` | os prompts dos papeis: curador, revisor de negocio, revisor tecnico |
-| `rubricas/*.yaml` | as metricas de cada revisor |
+| `rubricas/*.yaml` | as metricas de cada revisor, comuns a todas as squads. As de uma squad so ficam em `squads/<squad>/rubrica.yaml` |
 | `ferramentas/*.md` | o que muda de uma ferramenta para outra, e so isso |
 
 ## Derivado, nunca editado a mao

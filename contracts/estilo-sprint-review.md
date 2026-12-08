@@ -3,18 +3,20 @@
 Carregado sempre no prompt de quem escreve a review. Nao vai para o indice de
 busca, porque estilo e configuracao, nao conhecimento.
 
-O padrao foi extraido do paper real da squad, em
-`knowledge/sprint-reviews/`. Quando este contrato e o exemplar divergirem, o
-exemplar manda, e este arquivo e que esta desatualizado.
+O padrao foi extraido do paper real da squad Revenue. O exemplar de cada squad
+fica em `squads/<squad>/knowledge/sprint-reviews/`; enquanto a pasta estiver
+vazia, vale o de `squads/revenue/knowledge/sprint-reviews/`. Quando este
+contrato e o exemplar divergirem, o exemplar manda, e este arquivo e que esta
+desatualizado.
 
 ## Estrutura
 `templates/sprint-review.md`. Cinco secoes, nesta ordem: objetivo do paper,
 descricao da sprint, metricas, atividades desenvolvidas, reconhecimentos.
 
 A secao 4 se organiza por frente, e nao por card. A frente e o produto ou a
-solucao que o leitor reconhece: Modelo de Volume, Promo Removal, Otimizador de
-Cobertura. Cada frente declara `Responsavel:` e contem um bloco por atividade,
-com titulo que diz o que foi feito, e nao o numero do card.
+solucao que o leitor reconhece, com os nomes de `squads/<squad>/regras.md`.
+Cada frente declara `Responsavel:` e contem um bloco por atividade, com titulo
+que diz o que foi feito, e nao o numero do card.
 
 Frentes com etapas diferentes continuam separadas quando isso muda o que foi
 entregue ou o que bloqueou a entrega. Nao misture a migracao de um modelo ja
@@ -74,12 +76,13 @@ caberia o aprendizado.
 Ate 5 por documento, as mais relevantes quando o card trouxer mais candidatas
 do que isso. Vem do anexo do comentario do card, nunca gerada ou buscada por
 fora. Politica registrada em 09/2026
-(`review-log/2026-09-09-sprint-review-S4-Q3-26-REVENUE-DI-alice.md`). A
-verificacao de correspondencia entre imagem, frente e legenda foi detalhada
+(`squads/revenue/review-log/2026-09-09-sprint-review-S4-Q3-26-REVENUE-DI-alice.md`).
+A verificacao de correspondencia entre imagem, frente e legenda foi detalhada
 apos a revisao registrada em
-`review-log/2026-10-13-sprint-review-S5-leonardo.md`; quando houver um paper
-apresentado com imagem em `knowledge/sprint-reviews/`, confira se o exemplar
-confirma este contrato.
+`squads/revenue/review-log/2026-10-13-sprint-review-S5-leonardo.md`; quando
+houver um paper apresentado com imagem em
+`squads/<squad>/knowledge/sprint-reviews/`, confira se o exemplar confirma este
+contrato.
 
 Cada imagem deve vir do comentario da atividade que ilustra. Confira o
 conteudo visual e o nome do produto ou da DAG antes de inserir. Uma imagem de
@@ -117,7 +120,7 @@ Todo numero cita a fonte, com data. Metrica de sprint sem valor apurado fica
 em branco na tabela: celula vazia e leitura honesta, numero estimado nao e.
 
 ## Fonte do conteudo
-O rascunho de `docs sprint-review`, que traz a estrutura e a materia-prima de
+O rascunho de `aff sprint-review`, que traz a estrutura e a materia-prima de
 cada card em comentario, e a memoria de quem fez o trabalho. O agente
 estrutura e revisa. Ele nao afirma o que nao esta no snapshot nem na
 transcricao do autor.

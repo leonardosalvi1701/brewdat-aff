@@ -33,7 +33,7 @@ O que e causal, o que e correlacional, e por que.
 
 ## 5. Dados
 Grao, janela temporal, filtros aplicados, volumetria.
-Grao canonico da squad: cod_unb x cod_pdv x cod_abrev_prod x id_menu.
+Grao canonico da squad, quando houver: `squads/<squad>/regras.md`.
 
 ## 6. Validacao
 ### 6.1 Premissas criticas e como foram testadas
@@ -46,6 +46,7 @@ Especificas, nao genericas. Uma limitacao que serviria a qualquer paper nao serv
 Notebook, branch, commit, parametros.
 
 ## 9. Decisoes registradas
-Referencia aos ADRs. Nao reexplicar aqui o que ja esta decidido em decisions/.
+Referencia aos ADRs. Nao reexplicar aqui o que ja esta
+decidido em decisions/ ou em squads/<squad>/decisions/.
 
 ## 10. Referencias

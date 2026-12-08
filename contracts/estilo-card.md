@@ -3,9 +3,9 @@
 Carregado sempre no prompt do agente escritor. Nao vai para o indice de busca,
 porque estilo e configuracao, nao conhecimento.
 
-O padrao foi extraido dos 43 cards e 170 comentarios da sprint S3-Q3-26, lidos
-em 31/08/2026. Onde este contrato e os cards divergirem, conferir o snapshot
-antes de assumir que o contrato esta certo. Ver ADR-0010.
+O padrao foi extraido dos 43 cards e 170 comentarios da sprint S3-Q3-26 da
+squad Revenue, lidos em 31/08/2026. Onde este contrato e os cards divergirem,
+conferir o snapshot antes de assumir que o contrato esta certo. Ver ADR-0010.
 
 ## Corpo do card
 `templates/card.md`. Quatro secoes: Descricao, DoR, DoD e lista de tarefas.
@@ -59,5 +59,5 @@ outro card com o cabecalho antigo ja aconteceu nesta squad, e o cabecalho
 completo e o que torna o erro visivel.
 
 ## Fonte do conteudo
-Snapshot de `knowledge/cards/`, a secao `_commits` do card, e a transcricao
-verbal do autor quando houver. O agente estrutura, nao inventa.
+Snapshot de `squads/<squad>/knowledge/cards/`, a secao `_commits` do card, e a
+transcricao verbal do autor quando houver. O agente estrutura, nao inventa.
