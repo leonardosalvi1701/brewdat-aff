@@ -1,0 +1,19 @@
+# Vocabulario canonico da squad. O revisor de negocios valida contra este arquivo.
+# Regra: um conceito, um termo. Sinonimos sao erro, nao estilo.
+#
+# Formato de um termo:
+#
+#   nome_do_termo:
+#     canonico: "o termo como deve aparecer"
+#     definicao: "uma frase"
+#     proibidos: ["sinonimo que nao se usa"]
+#     publico: ambos            # ambos | negocio | tecnica
+
+termos: {}
+
+# Como a squad se refere a trabalho de outro time, quando isso ja deu problema.
+enquadramentos_obrigatorios: {}
+
+proibicoes_absolutas:
+  - id: em_dash_prosa
+    regra: "Sem travessao em prosa corrida. Use virgula, dois pontos ou parenteses. Permitido apenas em itemizacao."

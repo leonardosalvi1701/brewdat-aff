@@ -1,0 +1,5 @@
+# O que a squad soma as rubricas comuns de agent_instructions/rubricas/. Mesmo
+# formato das comuns: id, descricao, alvo, bloqueante. Comeca vazio.
+
+negocio: []
+tecnico: []

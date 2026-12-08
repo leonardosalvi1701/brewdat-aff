@@ -1,0 +1,77 @@
+# Processo da squad Frontline Off. Nada de segredo aqui, segredos ficam no .env
+#
+# Partiu da configuracao da Revenue, que usa o mesmo projeto e o mesmo processo
+# customizado. Tipos e estados conferidos em 08/12/2026 contra o processo no Azure
+# DevOps e os cards das cinco sprints mais recentes do time.
+
+squad:
+  nome: Frontline Off
+
+devops:
+  org_url: https://dev.azure.com/AMBEV-SA
+  project: AMBEV-ANALYTICS-DATA-CHAPTER-SALES
+  # nome do time como aparece no board, com espacos e maiusculas
+  team: Squad Frontline OFF
+
+  # tipos que o executor aceita criar. Task fica de fora de proposito: a lista
+  # de tarefas mora no corpo do card. Ver templates/card.md.
+  tipos: [Technical Story, Analysis Activity, Business Story, Bug, Action]
+
+  # entrega feita pela squad, esperando terceiro: negocio, QA ou producao.
+  # A confirmar com a squad: revisao de negocio conta como validacao.
+  estados_validacao:
+    - Waiting-Business-Review
+    - In-Business-Review
+    - Waiting-QA
+    - In-QA
+    - Waiting-Production
+
+  # entregue de fato, aceite incluido
+  estados_concluidos: [Done]
+
+  # To Do e In Progress sao os estados do tipo Task; os demais, dos outros tipos
+  estados_ativos:
+    - New
+    - In-Prioritization
+    - In-Refinement
+    - Refinement-Done
+    - Waiting-Development
+    - Developing
+    - To Do
+    - In Progress
+
+  # As mesmas da Revenue: so o avanco do refinamento ate o desenvolvimento.
+  # Qualquer transicao fora daqui continua bloqueada por omissao.
+  transicoes_permitidas:
+    - [In-Refinement, Waiting-Development]
+    - [Waiting-Development, Developing]
+
+  # Fechar card e decisao humana, feita na interface do DevOps.
+  transicoes_bloqueadas:
+    - [Waiting-Business-Review, Done]
+    - [In-Business-Review, Done]
+    - [Waiting-QA, Done]
+    - [In-QA, Done]
+    - [Waiting-Production, Done]
+    - [Developing, Done]
+    - [Waiting-Development, Done]
+    - [In-Refinement, Done]
+    - [Refinement-Done, Done]
+
+github:
+  # Vazio de proposito: o repo que a squad usa e comum a varios times, e quase
+  # nenhum commit cita card. O PR citado no card e lido sem precisar desta lista.
+  repos: []
+  janela_dias: 14
+
+databricks:
+  # O mesmo workspace da Revenue, por pedido na criacao da squad.
+  host: https://adb-1820723078635205.5.azuredatabricks.net
+  # nome do perfil SSO que o setup cria em ~/.databrickscfg
+  perfil: frontline-off
+  # {usuario} vira o login de quem esta autenticado: cada pessoa le e escreve so
+  # na propria pasta, criada pelo setup.
+  paths:
+    - /Workspace/Users/{usuario}/aff
+  escrita_permitida:
+    - /Workspace/Users/{usuario}/aff/escritos

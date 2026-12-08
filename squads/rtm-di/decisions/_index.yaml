@@ -1,0 +1,6 @@
+# Indice das decisoes de negocio da squad. As da ferramenta estao em
+# decisions/_index.yaml. Numeracao com o prefixo da squad: ADR-<SQUAD>-0001.
+# Modelo do arquivo em decisions/ADR-0000-template.md.
+# status: vigente | superseded | proposta
+
+decisoes: []
