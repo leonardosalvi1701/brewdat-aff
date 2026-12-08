@@ -34,7 +34,8 @@ def test_perfil_inexistente_falha_com_a_origem():
 def test_perfil_azure_cli_falha_e_sugere_perfil_sso():
     achados = diag.checar_perfil("azcli", ".env", "", PERFIS, HOST)
     assert niveis(achados) == [diag.FALHA]
-    assert "--perfil azcli-sso" in achados[0].texto
+    assert "login SSO" in achados[0].texto
+    assert "databricks.perfil" in achados[0].texto
 
 
 def test_host_do_perfil_diferente_do_env_falha():
@@ -72,18 +73,16 @@ def test_env_com_crlf_avisa(tmp_path):
     assert niveis(diag.checar_env_file(env)) == [diag.AVISO]
 
 
-def test_env_do_arquivo_ganha_do_terminal(tmp_path, monkeypatch):
-    (tmp_path / ".env").write_text("DATABRICKS_CONFIG_PROFILE=sso\r\n", encoding="utf-8")
-    monkeypatch.setattr(config, "ROOT", tmp_path)
-    monkeypatch.setenv("DATABRICKS_CONFIG_PROFILE", "BRMIN197195@ab-inbev.com")
-    assert config.perfil_databricks() == ("sso", ".env")
+def test_perfil_do_settings_ganha_do_terminal(monkeypatch):
+    monkeypatch.setattr(config, "settings", lambda: {"databricks": {"perfil": "sso"}})
+    monkeypatch.setenv("DATABRICKS_CONFIG_PROFILE", "do-terminal")
+    assert config.perfil_databricks() == ("sso", config.arquivo_da_squad())
 
 
-def test_terminal_vale_com_env_em_branco(tmp_path, monkeypatch):
-    (tmp_path / ".env").write_text("DATABRICKS_CONFIG_PROFILE=\n", encoding="utf-8")
-    monkeypatch.setattr(config, "ROOT", tmp_path)
-    monkeypatch.setenv("DATABRICKS_CONFIG_PROFILE", "automacao")
-    assert config.perfil_databricks() == ("automacao", "terminal")
+def test_terminal_nao_substitui_perfil_em_branco(monkeypatch):
+    monkeypatch.setattr(config, "settings", lambda: {"databricks": {"perfil": ""}})
+    monkeypatch.setenv("DATABRICKS_CONFIG_PROFILE", "do-terminal")
+    assert config.perfil_databricks() == ("", "")
 
 
 # ---------- caminho de escrita ----------

@@ -30,7 +30,7 @@ def test_sem_az_instalado_diz_o_que_fazer(monkeypatch):
     monkeypatch.setattr(auth.shutil, "which", lambda _: None)
     with pytest.raises(auth.SemCredencial) as exc:
         auth.token_entra()
-    assert "az login" in str(exc.value) and "AZDO_PAT" in str(exc.value)
+    assert "preparar_ambiente.sh" in str(exc.value) and "AZDO_PAT" in str(exc.value)
 
 
 def test_sessao_expirada_manda_rodar_az_login(monkeypatch):
@@ -83,8 +83,8 @@ def test_databricks_sem_token_usa_perfil(monkeypatch):
 def test_databricks_sem_nada_diz_o_que_fazer():
     with pytest.raises(auth.SemCredencial) as exc:
         auth.cabecalho_databricks("", None)
-    assert "databricks auth login" in str(exc.value)
-    assert "DATABRICKS_CONFIG_PROFILE" in str(exc.value)
+    assert "databricks.perfil" in str(exc.value)
+    assert "preparar_ambiente.sh" in str(exc.value)
     assert "DATABRICKS_TOKEN" not in str(exc.value)
 
 
@@ -165,7 +165,7 @@ def test_perfil_azure_cli_nao_e_tratado_como_sessao_expirada(tmp_path, monkeypat
         auth.checar_perfil("azcli")
     texto = str(exc.value)
     assert "auth_type=azure-cli" in texto and "expir" not in texto
-    assert "--host https://adb-1.azuredatabricks.net --profile azcli-sso" in texto
+    assert "Altere databricks.perfil" in texto and "preparar_ambiente.sh" in texto
 
 
 def test_perfil_pat_nao_vaza_token_na_mensagem(tmp_path, monkeypatch):
