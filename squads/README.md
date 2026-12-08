@@ -22,7 +22,8 @@ cp -r squads/_modelo squads/minha-squad
 
 # 2. trocar cada PREENCHER_... em squads/minha-squad/settings.yaml
 
-# 3. preparar o ambiente ja na squad nova
+# 3. preparar o ambiente ja na squad nova. Em clone novo ele para uma vez, para
+#    voce preencher config/usuarios.local.yaml, e ai e so rodar de novo
 scripts/preparar_ambiente.sh --squad minha-squad
 
 # 4. conferir: squad, credenciais, e os cards caindo no grupo certo
@@ -45,7 +46,8 @@ a escolha, em vez de ler o board de outro time.
 
 ## O que nao fica na pasta da squad
 
-- politica do portao, identidade e formato, que sao comuns: `config/settings.yaml`.
+- politica do portao e formato, que sao comuns: `config/settings.yaml`;
+- identidade de cada pessoa, fora do git: `config/usuarios.local.yaml`.
   O `aff` recusa a squad que redefinir uma dessas secoes;
 - permissao para fechar card. Transicao para estado concluido e recusada em toda
   squad.

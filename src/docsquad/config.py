@@ -10,6 +10,12 @@ mudanca legitima de processo quebraria a garantia central do repo, e a tentacao
 seria afrouxar o teste. Por isso o caminho e sobrescrivel por
 `DOCSQUAD_SETTINGS`, um arquivo unico. Producao usa o padrao; os testes apontam
 para uma fixture propria com um processo estavel e ficticio.
+
+A identidade de cada pessoa (`usuarios`) nao fica em nenhum dos dois, que
+sao versionados. Ela mora em `config/usuarios.local.yaml`, fora do
+git, e e juntada ao settings na leitura. Com `DOCSQUAD_SETTINGS` definido, o
+arquivo local so entra se `DOCSQUAD_USUARIOS` apontar para ele: assim os
+testes nao dependem da maquina de quem roda.
 """
 from __future__ import annotations
 
@@ -81,6 +87,10 @@ def juntar(comum: dict, da_squad: dict, origem: str) -> dict:
         raise RuntimeError(
             f"{origem} redefine {', '.join(repetidas)}, que e comum a todas as "
             "squads e so muda em config/settings.yaml.")
+    if "usuarios" in da_squad:
+        raise RuntimeError(
+            f"{origem} traz usuarios, que e dado pessoal e nao vai para arquivo "
+            f"versionado. Cada pessoa preenche os seus em {USUARIOS_LOCAL}.")
     devops = da_squad.get("devops") or {}
     concluidos = set(devops.get("estados_concluidos") or [])
     if devops.get("transicoes_permitidas") and not concluidos:
@@ -102,9 +112,27 @@ def _settings_da_squad(raiz: Path, squad: str) -> dict:
                   _load_yaml(str(raiz / origem)) or {}, origem)
 
 
+USUARIOS_LOCAL = "config/usuarios.local.yaml"
+USUARIOS_EXEMPLO = "config/usuarios.example.yaml"
+
+
+def _caminho_usuarios() -> str | None:
+    if os.getenv("DOCSQUAD_USUARIOS"):
+        return os.getenv("DOCSQUAD_USUARIOS")
+    if os.getenv("DOCSQUAD_SETTINGS"):
+        return None
+    padrao = ROOT / USUARIOS_LOCAL
+    return str(padrao) if padrao.exists() else None
+
+
 def settings() -> dict:
     unico = os.getenv("DOCSQUAD_SETTINGS")
-    return _load_yaml(unico) if unico else _settings_da_squad(ROOT, squad_ativa())
+    base = _load_yaml(unico) if unico else _settings_da_squad(ROOT, squad_ativa())
+    arquivo = _caminho_usuarios()
+    if not arquivo:
+        return base
+    locais = (_load_yaml(arquivo) or {}).get("usuarios") or {}
+    return {**base, "usuarios": {**(base.get("usuarios") or {}), **locais}}
 
 
 def glossario() -> dict:

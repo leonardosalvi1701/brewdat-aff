@@ -98,6 +98,25 @@ def test_transicao_sem_estado_concluido_declarado_e_recusada(repo):
         config.settings()
 
 
+def test_squad_nao_guarda_identidade_de_ninguem(repo):
+    """O settings da squad e versionado, e as outras squads tambem leem."""
+    repo("x", {**squad_yaml(), "usuarios": {"azure": "a@x.com"}})
+    with pytest.raises(RuntimeError, match="usuarios.local.yaml"):
+        config.settings()
+
+
+def test_identidade_local_entra_sem_mexer_no_resto(repo, tmp_path, monkeypatch):
+    """So `usuarios` e lido do arquivo local: ele nao serve para afrouxar o portao."""
+    monkeypatch.delenv("DOCSQUAD_USUARIOS", raising=False)
+    repo("x")
+    (tmp_path / "config" / "usuarios.local.yaml").write_text(yaml.safe_dump(
+        {"usuarios": {"azure": "a@x.com"}, "gate": {"exigir_aprovacao": False}}))
+    cfg = config.settings()
+    assert cfg["usuarios"] == {"azure": "a@x.com"}
+    assert cfg["gate"] == COMUM["gate"]
+    assert cfg["squad"]["nome"] == "x"
+
+
 # ---------- arquivos do repo ----------
 
 def test_squads_do_repo_carregam(monkeypatch):

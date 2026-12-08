@@ -5,8 +5,9 @@
 # com o card da sprint review sem aviso. `aff config-check` falha enquanto
 # sobrar PREENCHER.
 #
-# As secoes de config/settings.yaml (usuarios, gate, formato) sao comuns a todas
-# as squads, e nao podem ser redefinidas aqui.
+# As secoes de config/settings.yaml (gate, formato) sao comuns a todas as squads,
+# e nao podem ser redefinidas aqui. A identidade de cada pessoa tambem nao entra
+# aqui: ela mora em config/usuarios.local.yaml, fora do git.
 
 squad:
   nome: PREENCHER_NOME_DA_SQUAD
